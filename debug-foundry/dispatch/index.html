@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Dispatch · Debug Foundry</title>
+<meta name="description" content="Follow a single web request from a typed name to a finished page: DNS, TCP, TLS, load balancing, reverse proxy and the reply home. A step-through lesson.">
+<meta property="og:title" content="Dispatch · Debug Foundry">
+<meta property="og:description" content="One letter, seven stages: the journey of a web request.">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button id="info" class="info-btn" type="button" aria-label="Step explanation, sources and limits" aria-haspopup="dialog">i</button>
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page dispatch">
+  <section class="hero">
+    <h1>One letter, <em>seven stages.</em></h1>
+    <p class="sub">Follow a request from a typed name to a finished page: DNS, TCP, TLS, load balancing, the reverse proxy, and the reply home.</p>
+  </section>
+
+  <section class="lab" aria-label="Request journey">
+    <div class="trace">
+      <div class="trace-heading"><h2 id="progressLabel">The journey</h2><span id="progress"></span></div>
+      <div id="ticket" aria-label="Journey ticket"></div>
+      <p id="saveNotice" class="save-notice" role="status" hidden>Progress can't be saved in this browser, but the lesson still works.</p>
+    </div>
+    <div class="explanation">
+      <h2 id="stepTitle" tabindex="-1"></h2>
+      <div id="diagram" aria-label="Illustrative journey diagram"></div>
+      <div id="prediction" hidden>
+        <p id="predictionQuestion"></p>
+        <div class="choices"><button data-answer="yes">Yes</button><button data-answer="no">No</button></div>
+      </div>
+      <p id="verdict" role="status" tabindex="-1"></p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="action-dock" aria-label="Journey navigation">
+  <div class="dock-inner">
+    <button id="reset" class="quiet">Start again</button>
+    <span id="actionHint" class="action-hint"></span>
+    <button id="next" class="primary" aria-describedby="actionHint">Next step</button>
+  </div>
+</nav>
+
+<dialog id="restartDialog" aria-labelledby="restartTitle">
+  <h2 id="restartTitle">Start this journey again?</h2>
+  <p>Your current place in this browser will be cleared.</p>
+  <div class="dialog-actions"><button id="cancelReset" autofocus>Keep my place</button><button id="confirmReset" class="quiet">Start again</button></div>
+</dialog>
+
+<dialog id="infoDialog" aria-labelledby="infoTitle">
+  <h2 id="infoTitle" tabindex="-1" autofocus>The journey</h2>
+  <p id="infoExplain"></p>
+  <h3>Sources and limits</h3>
+  <p>This is a curated, step-through model of one web request, not a network capture or a DNS resolver. Diagrams show roles and order, not real packets, timings or routes. The IP address shown is one real DNS answer for the example site on the day this was made; answers vary by place and time. The load balancer, reverse proxy and backend stages show one typical site topology, not one observed from the real site. Challenge answers are practice, not a measure of mastery.</p>
+  <p>Progress is remembered only in this browser, on this device, using local storage. Nothing about your visit is sent or synced anywhere; Start again clears it.</p>
+  <p>The journey is one simplified HTTPS-over-TCP path. Real visits take shortcuts: DNS caches skip lookups, reused connections skip the handshake, and newer protocols such as HTTP/3 reshape the path further. What stays true is the order of ideas: name, address, connection, seal, route, work, reply.</p>
+  <nav id="sources" aria-label="Technical sources"></nav>
+  <div class="dialog-actions"><button id="closeInfo">Close</button></div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
+

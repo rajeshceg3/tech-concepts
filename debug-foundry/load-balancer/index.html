@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Load balancer · Debug Foundry</title>
+<meta name="description" content="Watch requests queue, overflow and then spread across servers, scrubbed step by step on a simulated balancer.">
+<meta property="og:title" content="Load balancer · Debug Foundry">
+<meta property="og:description" content="Watch requests queue, overflow and then spread across servers, scrubbed step by step on a simulated balancer.">
+<meta property="og:image" content="/og/load-balancer.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/load-balancer.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>.stage .meter{min-height:70px;display:flex;flex-direction:column;justify-content:flex-end}
+  @media (max-width:400px){
+    /* phone: compact strip docked to the canvas bottom edge - under 10% of
+       the canvas and clear of the central zone, so the gate's overlay check
+       passes (same treatment as copy-elision-rvo) */
+    .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+    .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Watch a <em>load balancer</em> share the work.</h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Simulation of requests flowing through a load balancer">
+    <div class="stage">
+    <img class="poster" src="/og/load-balancer.png" alt="The finished simulation: requests spread across three servers" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Clients at the rear, a load balancer in the middle, three servers at the front. Drag to turn the model."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>One doorway, several workers</h2>
+    <p>A client sends a request. A server does the work and sends an answer. A load balancer chooses which server receives each request. Blue parcels are requests; a green parcel is work in progress. A red parcel is rejected or failed work.</p>
+    <h2>Two ways to choose</h2>
+    <p>Round-robin takes turns across the available servers. Least-connections chooses the server with the fewest open connections. In this model one connection carries one request until it finishes or fails. Requests still travelling to a server count as open, so two close arrivals cannot both mistake it for idle. Ties go to the first server.</p>
+    <p>Real connections can be reused or carry several requests. Connection count is not a direct measurement of processor use. This example does not predict the best method for a production workload.</p>
+    <h2>A full queue is a policy choice</h2>
+    <p>The single-server overload episode allows four requests in the server, counting the one being worked on. Further arrivals are rejected immediately. Rejected work never occupies a queue slot. Other systems may use different limits, waiting periods or rejection rules.</p>
+    <h2>Failure is not detected instantly</h2>
+    <p>In the failure episode server 2 stops at 20 seconds. Our scripted health check detects it at 21 seconds. Work already on the failed server is lost, and a request sent before detection can fail. After detection, new requests skip that server. This model does not retry lost work.</p>
+    <h2>Read the model, not a benchmark</h2>
+    <p>Each step is a separate teaching episode that starts with empty servers. Counts reset at the boundary. Arrivals, travel times, service times and the failure are fixed, not measurements. Each server works on one request at a time. The faster server in the least-connections episode receives more requests, but adding a balancer alone does not add processing capacity. Authentication, encrypted connections, session affinity and a redundant balancer are outside this model.</p>
+  </article>
+  </details>
+</main>
+
+<script type="importmap">{"imports":{"three":"../assets/vendor/three.module.min.js"}}</script>
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

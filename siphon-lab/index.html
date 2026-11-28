@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A tactile science toy about how a siphon starts, climbs over a bend, and keeps water moving downhill.">
+  <title>Siphon Lab</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e2b3a'/%3E%3Cpath d='M14 44V24q0-8 8-8h20q8 0 8 8v20' fill='none' stroke='%23a9e6ff' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M15 45h14M36 45h13' stroke='%232fb7e8' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app" aria-labelledby="page-title">
+    <section class="stage" aria-label="Interactive siphon tank">
+      <canvas id="scene" tabindex="0" role="img" aria-label="A stylized pair of water tanks joined by a clear siphon tube. Use Arrow Right to move the current control, or drag across the scene."></canvas>
+      <div id="fallback" class="fallback" hidden>
+        <h2>Canvas is unavailable</h2>
+        <p>The interactive tank needs Canvas 2D. The sources and explanation in About still work.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Siphon lesson and controls">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Siphon Lab</span>
+      </div>
+
+      <p class="eyebrow" id="step-count">Experiment 1 of 4</p>
+      <h1 id="page-title">Water knows the low side</h1>
+      <p class="lede" id="step-copy">You have watched water settle flat in a tub. Why should it start climbing through a tube instead of sitting still?</p>
+
+      <div class="toy-card">
+        <div class="toy-head">
+          <label id="toy-label" for="toy">Source level</label>
+          <output id="toy-value" for="toy">35</output>
+        </div>
+        <input id="toy" type="range" min="0" max="100" value="35" step="1" aria-describedby="toy-help">
+        <p id="toy-help">Raise the upper tank. The lower tank stays put so the height difference is easy to see.</p>
+      </div>
+
+      <div class="actions">
+        <button class="secondary" id="back" type="button" disabled>Back</button>
+        <button class="primary" id="next" type="button" disabled>Next</button>
+      </div>
+
+      <div class="fineprint">
+        <button id="motion" class="text-button" type="button">Pause motion</button>
+        <button id="theme" class="text-button" type="button">Night</button>
+        <button id="info" class="text-button" type="button">Sources &amp; limits</button>
+        <span id="status" class="sr-only" aria-live="polite">Experiment 1. Next is unavailable until the source level control is used.</span>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-top">
+        <p class="eyebrow">About this model</p>
+        <button value="close" autofocus aria-label="Close sources and limits">Close</button>
+      </div>
+      <h2 id="about-title">One tube, one falling column</h2>
+      <p>This is a qualitative model of an ideal siphon. A filled tube lets the longer falling column of water pull the rest of the water along. The useful push comes from pressure and gravity together, not from air pressure alone.</p>
+
+      <h3>What is simplified</h3>
+      <ul>
+        <li>The tank, tube, particles and pressure marks are stylized.</li>
+        <li>Flow speed follows the vertical drop in a simple square-root shape; friction, turbulence, inlet losses and dissolved gas are left out.</li>
+        <li>The high-bend break is an illustrative limit, not an exact barometric calculation.</li>
+        <li>The model uses clean water. Never start a real siphon by mouth with fuel or toxic liquid.</li>
+      </ul>
+
+      <h3>Sources</h3>
+      <ul class="sources">
+        <li><a href="https://sciencedemonstrations.fas.harvard.edu/presentations/siphon">Siphon</a>, Harvard Natural Sciences Lecture Demonstrations.</li>
+        <li><a href="https://phys.libretexts.org/Courses/Prince_Georges_Community_College/General_Physics_I%3A_Classical_Mechanics/52%3A_Fluid_Dynamics/52.05%3A_The_Siphon">The Siphon</a>, General Physics I, LibreTexts.</li>
+        <li><a href="https://openstax.org/books/college-physics-2e/pages/12-2-bernoullis-equation">Bernoulli's Equation</a>, OpenStax College Physics 2e.</li>
+      </ul>
+    </form>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

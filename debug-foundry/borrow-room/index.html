@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Borrow Room: ownership &amp; borrowing · Debug Foundry</title>
+<meta name="description" content="Who owns hello? Watch a move change the owner of one String, a borrow end at its last use, an overlap get rejected before it runs, and a return carry ownership out of the function. A small interactive simulation.">
+<meta property="og:title" content="Borrow Room: ownership &amp; borrowing · Debug Foundry">
+<meta property="og:description" content="One owner at a time. Borrows that end at their last use. A checker that says no before the program runs. Watch it happen, one idea at a time.">
+<meta property="og:image" content="/og/borrow-room.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/borrow-room.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>
+@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .numbers{overflow-wrap:anywhere}
+/* One active zone: the guess, with a soft pulse cue that vanishes once acted on. */
+.guess{display:flex;gap:10px;justify-content:center;margin:10px 0 2px}
+.guess[hidden]{display:none}
+.guess button{border:1px solid var(--line);background:none;color:inherit;border-radius:999px;font:inherit;font-weight:600;font-size:1rem;padding:10px 22px;cursor:pointer}
+.guess button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.guess.cue{animation:guess-pulse 1.7s ease-in-out infinite}
+@keyframes guess-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.btn-next[disabled]{opacity:.55;box-shadow:none;cursor:default;pointer-events:none}
+</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>One owner at a time. Borrows that end. A checker that <em>says no first.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/borrow-room.png" alt="Finished state of the ownership simulation: the caller's name tag holding a solid arrow to the hello String, the function frame gone" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Owner</span><span class="meterL2"><span class="num" id="meterNum">s</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the repair with</span>
+      <div class="seg" role="radiogroup" aria-label="Repair" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>Borrow instead</span></label>
+        <label><input type="radio" name="variant" value="1"><span>Clone instead</span></label>
+      </div>
+    </div>
+    <pre class="code" id="code" aria-label="The Rust being simulated"><span id="cl0">let s = String::from("hello");</span>   <span class="cm">// s owns the String - one owner</span>
+<span id="cl1">let t = s;</span>                      <span class="cm">// ownership moves to t; s is no longer usable</span>
+<span id="cl2">println!("{s}");</span>                <span class="cm">// E0382: use of moved value - rejected at compile time</span>
+<span id="cl3">let r = &amp;s;</span>                     <span class="cm">// a shared borrow: look, don't own</span>
+<span id="cl4">let w = &amp;mut s;</span>                 <span class="cm">// exclusive borrow - only while no other borrow is needed</span>
+<span id="cl5">fn give() -&gt; String { s }</span>       <span class="cm">// returning s moves ownership to the caller</span></pre>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>The questions you'd ask, in order</h2>
+
+    <p>A note before the questions: this stop is <em>Rust,</em> on a path of C++ stops. Same idea, stricter referee. The ownership you watched C++ ask of you, Rust's checker enforces before the program runs. The code here is Rust, and every idea maps back onto the earlier stops.</p>
+
+    <h3>What does it mean to own a value?</h3>
+    <p>Every value in a Rust program has exactly one <em>owner:</em> the name in charge of it. Owning is a responsibility, not just a relationship. The owner decides when the value ends. Here <code>s</code> owns one <code>String:</code> the letters hello sit in one allocation (a reserved spot for the text), and s alone is responsible for it. That is the whole first idea, and everything else follows from it.</p>
+
+    <h3>Why exactly one owner?</h3>
+    <p>Because then cleanup is never in doubt. When the owner ends, the value ends with it. Automatically, nothing to write. If two names could own the same value, each might end it (a double free) or neither might (a leak). One owner means one obvious answer to "whose job is it?", decided while you write the program, not while it runs.</p>
+
+    <h3>What does assignment do to an owned value?</h3>
+    <p>It <em>moves</em> the ownership. <code>let t = s;</code> does not copy the letters, it hands the one allocation from s to t. After the move, t is the owner and s is no longer usable: the move emptied it. This surprises everyone once, which is why the simulation shows the handover before it shows the error.</p>
+
+    <h3>Why does Rust stop the program before it even runs?</h3>
+    <p>Because a moved-from name owns nothing, so printing it could only ever be a mistake. Rust rejects <code>println!("{s}")</code> at <em>compile time</em> , while the program is being built, before it runs, with error E0382, "use of moved value". The alternative is worse: languages that wait until the program runs turn this exact mistake into crashes and security bugs in front of users. A "no" you get while writing is cheap; a "no" you get in production is not.</p>
+
+    <h3>How do you look at a value without owning it?</h3>
+    <p>You <em>borrow</em> it: <code>let r = &amp;s;</code> makes r a <em>shared reference:</em> permission to look, not a handover. s keeps ownership and stays usable. Many shared borrows can exist at once, because readers don't disturb each other. What a shared borrow never gives is permission to change the value.</p>
+
+    <h3>How do you change a value you don't own?</h3>
+    <p>With an <em>exclusive borrow:</em> <code>let w = &amp;mut s;</code> lets w write, and while w's borrow is needed, no other borrow, shared or exclusive, may exist. One writer, or any number of readers, never both at once. That single rule is what keeps one part of a program from pulling a value out from under another.</p>
+
+    <h3>When exactly does a borrow end?</h3>
+    <p>At its <em>last use:</em> not at the closing brace. If r is printed once and never used again, its borrow ends there, and an exclusive borrow may start on the next line even inside the same block. This is why the simulation's two examples differ by one moved line: r used after w's borrow begins means r is still needed, the two borrows would overlap, and Rust rejects it (E0502). Predicting which side of that line you're on is the skill this chapter trains.</p>
+
+    <h3>How can a function hand a value to its caller?</h3>
+    <p>By returning it. A local name ends when its function ends, but returning the owned value <em>moves</em> ownership out before that: <code>fn give() -&gt; String</code> promises an owned String, and the caller becomes its owner. The function ends, the name ends, the value lives on. (Returning a reference to a local instead would point at a value that has ended, which is exactly what the borrow rules exist to reject.)</p>
+
+    <h3>What if I still need both names?</h3>
+    <p>Two honest repairs, with different costs: replay both above the chapter. <em>Borrow instead</em> (<code>let t = &amp;s;</code>): t looks, s keeps ownership, one allocation; t just can't change the value. <em>Clone instead</em> (<code>let t = s.clone();</code>): a second String is built letter by letter, so both names own one: independent and usable, at twice the memory. Pick borrow when you only need a look; pick clone when you truly need two owners.</p>
+
+    <h3>What is this chapter not telling me?</h3>
+    <p>Honesty before you rely on it. The traces are curated examples, not compiler execution, and the diagram shows ownership and access. Boxes, names and arrows are schematic, not real memory addresses. Simple values like numbers are <code>Copy</code> types and are copied instead of moved, deliberately left out here. So are reborrowing, interior mutability, and lifetime annotations: adding a lifetime never makes a reference to a dropped value live longer, it only describes relationships: each deserves its own chapter, on demand. A challenge response here is practice, not a measure of mastery. Sources: <a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">The Rust Book - What is Ownership?</a>, <a href="https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html">References and Borrowing</a>, and <a href="https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html">Validating References with Lifetimes</a>.</p>
+
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

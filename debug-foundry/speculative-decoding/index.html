@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Speculative decoding · Debug Foundry</title>
+<meta name="description" content="Watch a small model draft tokens ahead and a big model check them in one pass. A small interactive simulation of speculative decoding.">
+<meta property="og:title" content="Speculative decoding · Debug Foundry">
+<meta property="og:description" content="A greedy decoding example: propose tokens, verify the matching prefix and correct the first miss.">
+<meta property="og:image" content="/og/speculative-decoding.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/speculative-decoding.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Draft a few tokens. <em>Check before keeping.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/speculative-decoding.png" alt="Draft and target models above eight committed word-token slots" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="plain"><span>Plain decode</span></label>
+        <label><input type="radio" name="variant" value="speculative"><span>Speculative</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Draft pattern</span>
+      <input class="plain" type="range" id="draftSlider" min="0" max="2" value="1" step="1" aria-label="Draft pattern in the fixed example">
+      <span class="readout" id="draftReadout">Three match</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>Greedy output, checked before commitment</h2>
+    <p>A token is a piece of text; this toy treats each word as one token. The target model chooses its highest-scoring next token, called greedy decoding. The eight-word result is fixed: The small cat sat on the warm mat. This is a deterministic teaching model, not a live language model.</p>
+    <h2>Why a given draft can be checked in parallel</h2>
+    <p>The smaller model still generates its guesses sequentially. Once the whole draft is supplied, a causal target model can score all of its positions in one batched forward pass. Each position only sees the prefix before it. This does not make four unknown future tokens independent. After a mismatch, later checks were conditioned on the wrong draft prefix, so they cannot be committed.</p>
+    <h2>The first miss and the bonus</h2>
+    <p>Keep the longest matching prefix, then append the target's greedy correction at the first miss. Throw away the unaccepted suffix. If every proposed token matches, append one additional target token from the same verification pass. The next round starts from the committed output. The model tests check that every committed prefix matches plain greedy decoding.</p>
+    <h2>Fewer passes is not elapsed time</h2>
+    <p>Three fixed draft patterns illustrate first-token mismatch, three accepted proposals and all four accepted. They are examples, not probabilities or measurements. The target-pass count does not include draft cost, transfer overhead, wider verification cost or cache management. Real speed depends on model agreement, lookahead, hardware, batch size and workload; speculation can be slower.</p>
+    <h2>Random sampling is different</h2>
+    <p>The equality checks shown here apply to greedy decoding. Exact speculative sampling instead uses target and draft probabilities with an acceptance rule and an adjusted distribution after rejection. It preserves the target sampling distribution, not necessarily the exact random token sequence from a separate run. Those probability corrections are not simulated here.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

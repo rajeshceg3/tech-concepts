@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>The stack and the heap · Debug Foundry</title>
+<meta name="description" content="Start from zero: a variable names a spot in memory, a function call gets a workspace, and values that must outlive their function go somewhere else. Watch the two places, built one idea at a time. A small interactive simulation.">
+<meta property="og:title" content="The stack and the heap · Debug Foundry">
+<meta property="og:description" content="A variable names a spot. A function call gets a workspace. And values that must outlive their function go somewhere else, with an owner. Watch it happen, one idea at a time.">
+<meta property="og:image" content="/og/stack-and-heap.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/stack-and-heap.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .numbers{overflow-wrap:anywhere}
+@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Some values end with the function. Some wait for an <em>owner.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/stack-and-heap.png" alt="Finished state of the stack and heap simulation: a caller frame holding an owner box, an arrow from the owner to a block on the heap, the callee frame gone" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Memory</span><span class="meterL2"><span class="num" id="meterNum">many spots</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Ending" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>A static variable</span></label>
+        <label><input type="radio" name="variant" value="1"><span>malloc vs new</span></label>
+        <label><input type="radio" name="variant" value="2"><span>A dangling pointer</span></label>
+      </div>
+    </div>
+    <pre class="code" id="code" aria-label="The C++ being simulated"><span id="cl0">void f() { int total = 41; }</span>     <span class="cm">// total lives in f's frame; it ends when f ends</span>
+<span id="cl1">auto p = std::make_unique&lt;Block&gt;();</span> <span class="cm">// new: find a spot, build the value; p owns it</span>
+<span id="cl2">return p;</span>                           <span class="cm">// hand ownership to the caller; the value survives</span>
+<span id="cl3">int* q = &amp;total;</span>                    <span class="cm">// q points at a value that has ended: dangling</span>
+<span id="cl4">p.reset();</span>                          <span class="cm">// destroy the value, free the spot</span>
+<span id="cl5">static int calls = 0;</span>               <span class="cm">// outside every frame: lives for the whole program</span></pre>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>The questions you'd ask, in order</h2>
+
+    <h3>Why do we need memory at all?</h3>
+    <p>A program works with values, and every value has to be <em>somewhere</em> while the program runs. Picture memory as a long row of numbered spots, each holding one value. A <em>variable</em> is just a name you give one spot: <code>total = 41</code> means the name <code>total</code> points at a spot, and 41 sits in it. Everything else in this chapter answers one question: how long does a spot stay yours?</p>
+
+    <h3>Why does each function call get its own workspace?</h3>
+    <p>Because two calls can be alive at once (a function can even call itself), and each call's variables must not collide with anyone else's. So every call gets a fresh workspace, called a <em>frame,</em> and frames pile up in an area called the <em>stack:</em> the newest call on top, cleared away first. It's the first area to learn because it's where almost every variable you'll ever write lives.</p>
+
+    <h3>Why do a function's variables end when the function ends?</h3>
+    <p>The time a value exists is its <em>lifetime.</em> When a call returns, its frame is cleared away automatically, with nothing for you to write, and every variable in it reaches the end of its lifetime at that moment. That automatic ending is the point of the area: workspaces are borrowed, never kept, so the next call always finds a clean one.</p>
+
+    <h3>Why do we need three words for one idea: scope, lifetime, storage duration?</h3>
+    <p>Because they answer three different questions, and one day they won't agree. <em>Scope</em> is where the name can be used. <em>Lifetime</em> is how long the value exists. <em>Storage duration</em> is how long the spot in memory lasts. For a frame variable all three end together at the closing brace, which is why the simulation can show them as one. A <code>static</code> variable is the proof they differ: its scope is one function, but its spot lasts the whole program, so it lives outside every frame.</p>
+
+    <h3>Why do we need a second area?</h3>
+    <p>Because some values must outlive the function that made them, and a frame can't help, since everything in a frame ends at return. So there's a second area, the <em>heap,</em> with the opposite rule: nothing there ends by itself. The simulation's failing function exists to make you feel this need before the area gets a name.</p>
+
+    <h3>If nothing on the heap ends by itself, who ends it?</h3>
+    <p>Someone has to, or values would pile up forever, so every heap value gets an <em>owner:</em> a frame variable that points at the spot and promises to end it. You make the pair with <code>new,</code> which finds a spot <em>and builds the value there.</em> Don't confuse it with <code>malloc,</code> which finds bytes and stops; no constructor (the code that builds the value) runs. Pair <code>new</code> with <code>delete,</code> <code>malloc</code> with <code>free,</code> and never mix them.</p>
+
+    <h3>Why does returning the owner keep the value alive?</h3>
+    <p>The owner is a frame variable, so by the rule you already know it would end at return, taking the heap value's only protector with it. Returning the owner <em>hands the ownership to the caller</em> instead: the promise survives even though the frame doesn't. That's the safe pattern, and it's why the simulation shows it before the trap.</p>
+
+    <h3>Why is returning a plain pointer the famous trap?</h3>
+    <p>A <em>pointer</em> is a variable whose value is a spot's number; it just points, it makes no promises. Point one at a frame variable and return it: the function ends, the value's lifetime ends with the frame, and the pointer now points at a value that no longer exists. That state is called <em>dangling,</em> and using it is <em>undefined behavior:</em> not "reading an old value", but a program the language makes no promises about at all. The simulation shows the dangling state, never its use.</p>
+
+    <h3>Why does cleanup have two steps?</h3>
+    <p>Because a heap value is two things: the value, and the spot it sits in. When the owner is done, <code>reset</code> destroys the value first, then frees the spot, in that order, always. That's the whole contract every question here was building toward: frame values end with their frame; heap values end when their owner says so.</p>
+
+    <h3>What is this chapter not telling me?</h3>
+    <p>Honesty before you rely on it. "The stack" and "the heap" are the names common tools give the two areas; the language itself only promises how long values last, and a compiler is free to keep a variable in a register and give it no spot at all, so treat the picture as the usual implementation, not a law. No speed claims either: frame cleanup is cheap and heap work costs more <em>in this picture,</em> but real costs depend on your compiler, allocator and workload, and freeing a spot doesn't promise memory returns to the operating system. And it's a toy: plates for frames, boxes for values, arrows for ownership, hand-set timings. Real frames have no promised addresses, sizes or order, and a spot can outlive its value under specific rules. Static and thread storage, placement new, custom allocators and arenas, coroutine frames and escape analysis are deliberately left out; each gets its own chapter, on demand.</p>
+
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

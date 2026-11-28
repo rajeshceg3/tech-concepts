@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Quantization · Debug Foundry</title>
+<meta name="description" content="Watch a model's weights shrink from 16 bits to 4, and see what it costs. A small interactive simulation of quantization.">
+<meta property="og:title" content="Quantization · Debug Foundry">
+<meta property="og:description" content="Fewer bits use less weight storage. See the rounding error, without a fixed quality promise.">
+<meta property="og:image" content="/og/quantization.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/quantization.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Shrink every weight to 4 bits, <em>and see what it costs.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+
+    <img class="poster" src="/og/quantization.png" alt="Finished state of the quantization simulation" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Precision" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="fp16"><span>FP16</span></label>
+        <label><input type="radio" name="variant" value="int8"><span>INT8</span></label>
+        <label><input type="radio" name="variant" value="int4"><span>INT4</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Model size</span>
+      <input class="plain" type="range" id="sizeSlider" min="0" max="3" value="0" step="1" aria-label="Model size in billions of parameters">
+      <span class="readout" id="sizeReadout">8 billion weights</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What changes</h2>
+    <p>Quantization represents a stored weight with a compact code and a rule for turning that code back into a number. Fewer possible codes mean less storage and a coarser approximation. Lower weight storage can leave more memory available, but it does not guarantee that a model will run on any particular device.</p>
+    <h2>What the model shows</h2>
+    <p>Each cartridge contains sixteen bit slices. Eight-bit codes keep eight slices; four-bit codes keep four. Two four-bit codes fit into one byte. The empty rails preserve the original envelope so the saving stays visible. Real file layouts pack codes together and also store scales and other metadata.</p>
+    <p>The lens uses a deliberately simple range from -2 to 2, including both endpoints. With 256 levels the spacing is 4/255; with sixteen levels it is 4/15. The displayed code, reconstructed value and error come from that calculation. FP16 uses floating-point values, which are not uniformly spaced. The lens is not a comparison of all FP16 representable values against all integer values.</p>
+    <h2>Before you rely on it</h2>
+    <p>This is weight-only storage arithmetic in decimal GB, not a prediction of total memory, inference speed or model quality. Real formats store scales, may store offsets, and can keep selected weights at higher precision. Grouping, calibration and clipping affect the error. Running a model also needs cached token information and temporary workspace. Some models can be damaged by low-bit quantization; measure the method on the model and tasks you need.</p>
+    <p>GPTQ and AWQ are methods for reducing weight-quantization error. They do more than independently round every weight to a single global set of levels. The papers below report measured results for particular models and tasks, not a universal quality percentage.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

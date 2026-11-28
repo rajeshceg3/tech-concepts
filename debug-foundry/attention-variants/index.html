@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>GQA &amp; MLA · Debug Foundry</title>
+<meta name="description" content="Watch eight attention heads give up their private copies of the past. A small interactive simulation of grouped-query and multi-head latent attention.">
+<meta property="og:title" content="GQA &amp; MLA · Debug Foundry">
+<meta property="og:description" content="The same past, a fraction of the cache: heads share or compress their memory of every token.">
+<meta property="og:image" content="/og/attention-variants.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/attention-variants.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l-1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Eight heads used to keep <em>eight copies</em> of the past.</h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/attention-variants.png" alt="Finished state of the attention variants simulation" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Copies of the past per token</span><span class="meterL2"><span class="num" id="meterNum">8</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="mha"><span>Private copies</span></label>
+        <label><input type="radio" name="variant" value="gqa"><span>GQA</span></label>
+        <label><input type="radio" name="variant" value="mla"><span>MLA</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Heads per group</span>
+      <input class="plain" type="range" id="groupSlider" min="0" max="2" value="1" step="1" aria-label="Heads per KV group, from groups of two to one shared copy">
+      <span class="readout" id="groupReadout">groups of 2</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>Long context: the KV cache from the KV-cache chapter grows with every token, and plain attention keeps one copy per head. Sharing is what makes hundred-thousand-token conversations servable.</li>
+      <li>Capacity: a smaller cache per token means longer histories, or more conversations, on the same GPU. It multiplies the wins from continuous batching.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>GQA shares whole keys and values inside each head group: eight query heads keep 4, 2 or 1 KV copies instead of 8. Keeping all 8 is plain multi-head attention, keeping 1 is multi-query, the two endpoints. In the reported results for the models tested, training with sharing holds quality essentially even with private copies. MLA goes further: each token's keys and values are compressed into one small shared latent, and every head re-expands its own view on the fly. The cache stores the latent, not the eight expansions. The re-expand is real compute the model is trained for, not a free trick, and the positional part of the attention state is kept and accounted separately. Both are training-time choices; this page shows the serving-side memory they buy.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>Attention needs the past: every head reads all previous keys and values, so they sit in memory. That is the cache from the KV-cache chapter.</li>
+      <li>Plain multi-head attention keeps a separate copy per head, so the cache per token scales with the head count.</li>
+      <li>Heads in a group end up needing much the same past, so one shared copy per group buys most of the memory back: GQA; one group total is MQA.</li>
+      <li>MLA compresses instead of sharing: one small latent per token, re-expanded per head, shrinks the cache further while keeping each head's own view.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>Eight heads and the per-token copy counts are a toy scale. Real models use dozens of heads, and the exact MLA ratio depends on the model. The meter counts the KV cache only: keys and values per token, per layer, with head size and storage type held fixed. A model's query weights are not the cache. The direction and the mechanism are exactly as shown: sharing or compressing the cache multiplies how much past a GPU can hold. GQA and MLA are trained in, not serving-time switches. A live model cannot hop between them without trained or adapted weights.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CMake Clinic: three broken CMake builds you diagnose and fix right in your browser. No download, no install.">
+<title>CMake Clinic - fix broken CMake builds in your browser</title>
+<style>
+:root{
+  --bg:#17100b; --bg2:#1f1510; --panel:#281a12; --panel2:#32211592; --line:#4a3322;
+  --text:#ecdcbc; --dim:#a8916f; --rust:#b9532b; --rust2:#d46a3b; --amber:#e0a23f;
+  --moss:#8fa062; --blood:#c4453a; --ink:#120c08;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--text);font-family:var(--serif);line-height:1.6;
+  background:radial-gradient(1200px 600px at 50% -200px,#3a2415 0%,transparent 70%),var(--bg);min-height:100vh}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0.93 0 0 0 0 0.85 0 0 0 0 0.66 0 0 0 0.045 0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"),
+  radial-gradient(135% 105% at 50% 28%, transparent 58%, rgba(6,3,1,.5));}
+a{color:var(--amber)}
+main{max-width:980px;margin:0 auto;padding:36px 18px 80px}
+header h1{font-weight:normal;font-size:2rem;letter-spacing:.04em;margin:0}
+header h1 span{color:var(--rust2)}
+.tag{color:var(--dim);font-style:italic;margin:6px 0 14px}
+.lead{font-size:1.05rem;max-width:700px;margin:0 0 14px}
+.honest{border:1px solid var(--line);border-left:3px solid var(--amber);background:var(--bg2);padding:9px 14px;margin:0 0 22px;border-radius:4px;font-size:.88rem;color:var(--dim)}
+.honest b{color:var(--amber);font-weight:normal}
+nav.labs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+nav.labs button{flex:1 1 220px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:12px 14px;cursor:pointer;font:inherit}
+nav.labs button small{display:block;color:var(--dim);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+nav.labs button.on{border-color:var(--rust2);background:#3a2415}
+nav.labs button .done{color:var(--moss);float:right;font-family:var(--mono);font-size:.78rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 18px 20px;margin-bottom:18px}
+.card h2{font-weight:normal;margin:0 0 4px;font-size:1.35rem}
+.card h3{font-weight:normal;font-variant:small-caps;letter-spacing:.07em;color:var(--amber);margin:0 0 8px;font-size:1rem}
+.story{color:var(--text);position:relative}
+.story blockquote{margin:12px 0;padding:6px 14px;border-left:2px solid var(--rust);color:var(--dim);font-style:italic}
+.stamp{position:absolute;top:14px;right:14px;transform:rotate(-8deg);border:2px solid var(--moss);color:var(--moss);
+  font-family:var(--mono);letter-spacing:.2em;font-size:.78rem;padding:2px 10px 2px 12px;border-radius:3px;opacity:.85;pointer-events:none}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:-1px;position:relative;z-index:1}
+.tabs button{font-family:var(--mono);font-size:.74rem;background:var(--bg2);color:var(--dim);border:1px solid var(--line);border-bottom:none;border-radius:5px 5px 0 0;padding:6px 9px;cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--text)}
+.tabs button .pen{color:var(--amber)}
+.editor{border:1px solid var(--line);background:var(--ink);border-radius:0 5px 5px 5px;position:relative}
+.editor textarea,.editor pre{margin:0;width:100%;min-height:210px;height:240px;background:transparent;color:var(--text);font-family:var(--mono);font-size:.84rem;line-height:1.5;padding:12px;border:0;outline:0;resize:vertical;white-space:pre;overflow:auto;tab-size:4}
+.editor textarea{caret-color:var(--amber)}
+.editor .badge{position:absolute;bottom:8px;right:10px;font-family:var(--mono);font-size:.68rem;color:var(--dim);background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:1px 6px;pointer-events:none}
+.badge.rw{color:var(--amber)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;align-items:center}
+button.btn{font-family:var(--mono);font-size:.85rem;border:1px solid var(--rust2);background:var(--rust);color:#fff3e4;border-radius:5px;padding:9px 16px;cursor:pointer}
+button.btn:hover{background:var(--rust2)}
+button.btn.ghost{background:transparent;color:var(--amber);border-color:var(--line)}
+button.btn.ghost:hover{border-color:var(--amber)}
+button.btn:disabled{opacity:.4;cursor:default}
+.kbd{font-family:var(--mono);font-size:.7rem;color:var(--dim);margin-left:auto}
+@media(max-width:820px){.kbd{display:none}}
+.term{background:#0d0805;border:1px solid var(--line);border-radius:6px;padding:12px;font-family:var(--mono);font-size:.8rem;line-height:1.5;min-height:290px;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.term .p{color:var(--amber)} .term .ok{color:var(--moss)} .term .bad{color:var(--blood)} .term .dim{color:var(--dim)}
+.term .fref{background:none;border:0;padding:0;font:inherit;color:var(--amber);text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.term .fref:hover{color:#f0bc63}
+.verdict{margin-top:10px;padding:10px 12px;border-radius:5px;font-size:.92rem;border:1px solid var(--line);background:var(--bg2)}
+.verdict.good{border-color:var(--moss)} .verdict.warn{border-color:var(--amber)} .verdict.bad{border-color:var(--blood)}
+.verdict b{font-weight:normal;font-variant:small-caps;letter-spacing:.05em}
+.verdict .vbar{margin-top:10px}
+.verdict .alldone{margin-top:10px;color:var(--moss);font-style:italic}
+.rung{border:1px solid var(--line);border-radius:5px;margin:8px 0;background:var(--bg2)}
+.rung > button{width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;padding:9px 12px;cursor:pointer}
+.rung > button em{color:var(--dim)}
+.rung .body{padding:2px 14px 10px;display:none}
+.rung.open .body{display:block}
+.md h1,.md h2{font-weight:normal;font-size:1.05rem;color:var(--amber);margin:16px 0 6px}
+.md p{margin:8px 0} .md ul,.md ol{margin:8px 0;padding-left:22px}
+.md code{font-family:var(--mono);font-size:.84em;background:var(--ink);padding:1px 5px;border-radius:3px;border:1px solid var(--line)}
+.md pre{background:var(--ink);border:1px solid var(--line);border-radius:5px;padding:10px;overflow:auto}
+.md pre code{border:0;padding:0;background:none}
+.locked{color:var(--dim);font-style:italic}
+footer{color:var(--dim);font-size:.82rem;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
+footer details{font-size:.82rem}
+footer summary{cursor:pointer;font-weight:600;min-height:44px;display:inline-flex;align-items:center;font-size:.88rem}
+footer details p{margin:6px 0 0;max-width:70ch}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){
+  .rung .body{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .rung.nudge{animation:nudge 1.7s ease-in-out infinite}
+  @keyframes nudge{0%,100%{border-color:var(--line);box-shadow:none}50%{border-color:var(--amber);box-shadow:0 0 12px #e0a23f2e}}
+  .stamp.new{animation:stampin .4s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes stampin{from{transform:rotate(-8deg) scale(1.7);opacity:0}to{transform:rotate(-8deg) scale(1);opacity:.85}}
+}
+@media (prefers-reduced-motion:reduce){
+  .rung.nudge{border-color:var(--amber)}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>CMake <span>Clinic</span></h1>
+  <p class="tag">Three broken builds. Fix them here, in the page.</p>
+</header>
+<p class="lead">Your build is broken. Not your code, your <i>build</i>. The compiler, the linker and the loader each complain in their own dialect, and none of them tell you what you did wrong. Pick an incident, press Run, and read the error.</p>
+<p class="honest">The projects, errors and write-ups are real lab material. <b>Run is a simulation</b> - a small rule engine models how CMake passes include paths, orders static libraries and writes install RPATHs, and prints what the real tools would say. Faithful for these three classic failures; exotic edits can fool it.</p>
+
+<nav class="labs" id="nav"></nav>
+<section id="lab"></section>
+
+<footer><details class="page-notes"><summary>How this page works</summary><p>Free, no sign-up, no tracking, nothing leaves your browser. Run is a rule-engine simulation of CMake 3.16+ behaviour on Linux (GNU ld, ELF RPATH), faithful for these three classic failures. Progress is kept in this browser's local storage.</p></details></footer>
+</main>
+
+<script>
+const LABS = [{"id": "lab1", "num": "01", "speaker": "compiler", "engine": "lab1", "title": "The library that links but doesn't propagate", "story": "A teammate built a small network simulator as three CMake targets:\n\n- `core` - packet math (static library)\n- `algo` - congestion-growth simulation on top of `core` (static library)\n- `netsim_cli` - a command-line app that runs the simulation\n\nTheir report: \"The libraries compile fine. The app doesn't. CMake is\ngaslighting me.\"\n\n**Your job:** make **Run verify.sh** print PASS. Edit the editable CMake files (marked with a pencil). Rules of engagement:\n\n- Treat this like a real incident. Start from the error, not from the\n  build files. Read what the compiler and linker actually say before\n  opening a single CMakeLists.txt.\n- There is exactly one root cause. It is a one-word fix.\n- The libraries themselves are fine. Do not edit any `.h` or `.cpp`.\n- When you find a change that makes the build green, ask yourself:\n  did I fix the root cause, or did I hide it? (the hint ladder explains\n  the difference once you have a candidate fix.)", "files": [{"path": "algo/CMakeLists.txt", "content": "add_library(algo STATIC algo.cpp)\ntarget_include_directories(algo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})\ntarget_link_libraries(algo PRIVATE core)\n", "edit": true}, {"path": "app/CMakeLists.txt", "content": "add_executable(netsim_cli main.cpp)\ntarget_link_libraries(netsim_cli PRIVATE algo)\n", "edit": true}, {"path": "core/CMakeLists.txt", "content": "add_library(core STATIC core.cpp)\ntarget_include_directories(core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})\n", "edit": false}, {"path": "algo/algo.h", "content": "#pragma once\n\n#include \"core.h\"\n\nnamespace netsim {\n\n// Simulates `rounds` congestion-avoidance rounds starting from\n// a window of one packet; returns the final window size.\nint simulate_growth(int rounds);\n\n} // namespace netsim\n", "edit": false}, {"path": "algo/algo.cpp", "content": "#include \"algo.h\"\n\nnamespace netsim {\n\nint simulate_growth(int rounds) {\n    return congestion_window_size(rounds);\n}\n\n} // namespace netsim\n", "edit": false}, {"path": "core/core.h", "content": "#pragma once\n\nnamespace netsim {\n\n// Returns the number of packets in a full congestion window\n// for the given window exponent (2^exponent packets).\nint congestion_window_size(int exponent);\n\n} // namespace netsim\n", "edit": false}, {"path": "app/main.cpp", "content": "#include <iostream>\n\n#include \"algo.h\"\n\nint main() {\n    const int rounds = 6;\n    const int window = netsim::simulate_growth(rounds);\n    std::cout << \"after \" << rounds << \" rounds: window=\" << window << \"\\n\";\n    if (window != 64) {\n        std::cout << \"UNEXPECTED RESULT\\n\";\n        return 1;\n    }\n    std::cout << \"simulation OK\\n\";\n    return 0;\n}\n", "edit": false}], "hints": [{"head": "where to look", "body": "The libraries build. The failure happens while compiling or linking\nsomething in `app/`. Which step exactly fails - compile or link - and\nwhat is the very first error line? Compile errors and link errors point\nat different kinds of causes."}, {"head": "what the error means", "body": "If a header is \"not found\", the compiler was never told where it lives.\nInclude directories in CMake are not global; each target carries them,\nand they travel to other targets only through link relationships. Ask:\nthrough which target does `netsim_cli` receive its include paths, and\nwhat did that target promise to share?"}, {"head": "the mechanism", "body": "`target_link_libraries(algo PRIVATE core)` means: \"core is an\nimplementation detail of algo.\" PRIVATE dependencies contribute nothing\nto algo's consumers - no include dirs, no link libraries. But `algo.h`\n(public) includes `core.h`. A consumer of algo therefore needs core's\nheaders and never receives them. The link relationship and the header\ninterface contradict each other."}, {"head": "The common wrong fix", "body": "Linking `core` directly into `netsim_cli` makes the build green. It\nalso encodes, in the app, knowledge that algo's headers need core -\nknowledge every future consumer of algo would have to rediscover. The\nroot cause lives in algo's declared interface, so that is where the\none-word fix belongs."}], "post": "# Lab 01 - Post-mortem\n\n## Symptom\n\n```\napp/main.cpp:3:10: fatal error: core.h: No such file or directory\n    3 | #include \"algo.h\"\n      |          ^  (algo.h includes core.h)\n```\n\n(Exact wording varies by compiler; the constant is a missing `core.h`\nwhile compiling the app, after both libraries built cleanly.)\n\n## Root cause\n\n`algo/CMakeLists.txt` declared:\n\n```cmake\ntarget_link_libraries(algo PRIVATE core)\n```\n\nwhile `algo/algo.h` - a public header - contains `#include \"core.h\"`.\n\nIn CMake, target properties such as include directories propagate to\nconsumers through link relationships. PRIVATE means \"I use this, my\nconsumers don't.\" That is a lie here: anyone including `algo.h` also\nneeds `core.h`. CMake believed the declaration, so `netsim_cli` never\nreceived core's include directory.\n\n## The fix (one word)\n\n```cmake\ntarget_link_libraries(algo PUBLIC core)\n```\n\nPUBLIC means \"I use this, and so does everyone who uses me.\" Core's\ninclude directories and link library now flow through algo to every\nconsumer, which matches what the headers actually require.\n\n## Why the other fix is wrong\n\n`target_link_libraries(netsim_cli PRIVATE algo core)` turns the build\ngreen by making the app compensate for algo's inaccurate interface.\nEvery future consumer would need the same workaround, and the day algo\nstops exposing core, the app keeps a stale dependency. Fixing the\ndeclaration fixes it once, for everyone.\n\n## The diagnosis method (what to keep)\n\n1. Read the first error, and classify it: compile vs link.\n   - Compile (\"file not found\", unknown type): usage requirements -\n     include paths, definitions - did not reach the consumer.\n   - Link (\"undefined reference\"): a library was never linked, or was\n     linked PRIVATE where it needed to be transitive.\n2. Ask what the failing target was promised. List its direct link\n     dependencies and each one's PUBLIC/INTERFACE/PRIVATE keywords.\n3. Look for the contradiction: a public header that mentions a\n     PRIVATE-linked library. That mismatch is the single most common\n     real-world CMake interface bug.\n4. Fix the declaration, not the victim.\n\nRule of thumb: if a type from library X appears anywhere in your\npublic headers, X belongs in your PUBLIC link interface.\n"}, {"id": "lab2", "num": "02", "speaker": "OS loader", "engine": "lab2", "title": "It works in the build tree. It doesn't work installed.", "story": "A teammate ships a data-logging tool: a shared library `datalog_core`\nand a CLI `datalog_cli`. Their message:\n\n\"Builds clean, installs clean, and then ops says the binary won't even\nstart. Works perfectly on my machine out of the build directory.\nThey're making it up.\"\n\nThey are not making it up.\n\n**Your job:** make **Run verify.sh** print PASS. It configures, builds, installs into a fresh prefix, then runs the INSTALLED binary from a neutral directory, exactly as ops does. Edit `app/CMakeLists.txt`. Rules of engagement:\n\n- Reproduce first. Watch the build succeed, the install succeed, and\n  the run fail. Only then start changing things.\n- The failure is not in your C++ and not in your compiler flags.\n- One root cause. The fix is one line of CMake.\n- When the run goes green, ask which mechanism made it green - then\n  read the solution notes and check you fixed the cause, not a symptom.", "files": [{"path": "app/CMakeLists.txt", "content": "add_executable(datalog_cli main.cpp)\ntarget_link_libraries(datalog_cli PRIVATE datalog_core)\n", "edit": true}, {"path": "CMakeLists.txt", "content": "cmake_minimum_required(VERSION 3.16)\nproject(datalog CXX)\n\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\nadd_subdirectory(core)\nadd_subdirectory(app)\n\ninstall(TARGETS datalog_core datalog_cli\n        RUNTIME DESTINATION bin\n        LIBRARY DESTINATION lib)\n", "edit": false}, {"path": "core/CMakeLists.txt", "content": "add_library(datalog_core SHARED core.cpp)\ntarget_include_directories(datalog_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})\n", "edit": false}, {"path": "core/core.h", "content": "#pragma once\n\nnamespace datalog {\n\n// Formats one sensor sample for the log line.\n// scale is applied before rounding to the displayed precision.\ndouble format_sample(double raw, double scale);\n\n} // namespace datalog\n", "edit": false}, {"path": "app/main.cpp", "content": "#include <iostream>\n\n#include \"core.h\"\n\nint main() {\n    const double value = datalog::format_sample(2.5, 1.6);\n    std::cout << \"sample=\" << value << \"\\n\";\n    if (value < 3.99 || value > 4.01) {\n        std::cout << \"UNEXPECTED RESULT\\n\";\n        return 1;\n    }\n    std::cout << \"logging OK\\n\";\n    return 0;\n}\n", "edit": false}], "hints": [{"head": "watch it fail", "body": "Run verify.sh and read the actual error from the installed binary.\nIt is not a compile error and not a CMake error. Who is speaking to\nyou when a binary fails before main() runs?"}, {"head": "the two environments", "body": "When you run a binary out of its build tree, the OS dynamic loader must\nfind every shared library the binary needs. In the build tree, CMake\nquietly helps you: it bakes the build-tree library paths into the\nbinary. At install time, CMake REMOVES those paths (that is deliberate:\nbuild-tree paths must never leak into installed artifacts). After\ninstallation, what is left for the loader to find your library with?"}, {"head": "the mechanism", "body": "The loader searches: paths listed in the binary's RUNPATH/RPATH, then\nsystem defaults (ldconfig cache, /usr/lib, ...), then\nLD_LIBRARY_PATH. Your library landed in <prefix>/lib, which is none of\nthose. CMake knows where your targets install to - but it only writes\nan install RPATH into the binary if you ask, e.g.\n`set_target_properties(datalog_cli PROPERTIES INSTALL_RPATH ...)`.\nThe idiomatic choice for relocatable installs is `$ORIGIN/../lib`\n(\"a lib directory next to this binary's bin directory\")."}, {"head": "The common wrong fix", "body": "- Telling ops to set LD_LIBRARY_PATH forever: pushes your packaging bug\n  onto every user, every shell, every service file.\n- Installing the library into /usr/lib: works only with root, only on\n  some machines, and pollutes the system.\n- Disabling CMake's build-tree RPATH stripping: you never wanted\n  build-tree paths in production binaries."}], "post": "# Lab 02 - Post-mortem\n\n## Symptom\n\n```\n./datalog_cli: error while loading shared libraries:\nlibdatalog_core.so: cannot open shared object file: No such file or directory\n```\n\nThe build and install both report success. The failure belongs to the\nOS dynamic loader, before main() runs.\n\n## Root cause\n\nCMake maintains two RPATH worlds:\n\n1. Build tree: the binary gets an RPATH pointing at the build-tree\n   directories of its shared-library dependencies. That is why\n   \"works on my machine out of the build directory.\"\n2. Install: CMake strips those paths (CMAKE_SKIP_INSTALL_RPATH is\n   off by default; build paths are simply not carried over) and uses\n   INSTALL_RPATH instead - which defaults to EMPTY.\n\nThe installed binary therefore carries no hint about\n`<prefix>/lib/libdatalog_core.so`, and `<prefix>/lib` is not a system\ndefault search path. The loader gives up.\n\n## The fix (one line)\n\n```cmake\nset_target_properties(datalog_cli PROPERTIES INSTALL_RPATH \"$ORIGIN/../lib\")\n```\n\n`$ORIGIN` resolves to the directory containing the executable at load\ntime, so the installed tree stays relocatable: move the whole prefix\nand it still works. (On macOS the token is `@loader_path`.)\n\n## The diagnosis method (what to keep)\n\n1. Classify the speaker: compiler (compile time), linker (build time),\n   or the OS dynamic loader (before main, \"error while loading shared\n   libraries\"). Each has its own search rules.\n2. For loader failures, inspect the binary, not the source:\n   `ldd ./datalog_cli` shows what resolves and what is \"not found\";\n   `readelf -d ./datalog_cli | grep -i 'rpath\\|runpath'` shows the\n   search hints baked into the binary.\n3. Compare build-tree binary vs installed binary with the same two\n   commands. The difference between them IS the bug.\n4. Remember the rule: the build tree lies to help you. Only the\n   installed artifact tells the truth.\n\n## Why the wrong fixes stay wrong\n\nLD_LIBRARY_PATH, /usr/lib installs, and RPATH-stripping hacks each\n\"work\" once, on one machine, by pushing the cost onto users or future\nyou. The install RPATH is the only fix that travels with the artifact.\n"}, {"id": "lab3", "num": "03", "speaker": "linker", "engine": "lab3", "title": "Everything is linked. The linker disagrees.", "story": "A teammate split a network probe into two static libraries - `capture`\n(payload capture and checksums) and `decode` (frame decoding) - plus a\nCLI. Their message:\n\n\"Both libraries build. Both are listed in target_link_libraries. The\nlinker says a function that obviously exists... doesn't. I've been\nstaring at this for an hour.\"\n\n**Your job:** make **Run verify.sh** print PASS. Edit the two editable CMake files. Rules of engagement:\n\n- Read the full link error. Which symbol is undefined, which object\n  file wants it, and which library actually contains it?\n- Notice the hardcoded `../capture` include path in\n  decode/CMakeLists.txt. It is a previous \"fix\" and it is a smell.\n  Hold that thought.\n- The C++ is fine. Do not edit any `.h` or `.cpp`.\n- There is a one-word fix that works today, and a one-line fix that\n  keeps working. Find both; understand why they differ. (HINTS rung 3\n  covers the distinction.)\n- The symbol lives in `capture/capture.cpp`; the simulated terminal prints the link line it used.", "files": [{"path": "decode/CMakeLists.txt", "content": "add_library(decode STATIC decode.cpp)\ntarget_include_directories(decode PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})\n# Teammate's earlier \"fix\" for the missing header: reach into capture's\n# directory directly instead of declaring the dependency.\ntarget_include_directories(decode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../capture)\n", "edit": true}, {"path": "app/CMakeLists.txt", "content": "add_executable(netprobe_cli main.cpp)\ntarget_link_libraries(netprobe_cli PRIVATE capture decode)\n", "edit": true}, {"path": "capture/CMakeLists.txt", "content": "add_library(capture STATIC capture.cpp)\ntarget_include_directories(capture PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})\n", "edit": false}, {"path": "decode/decode.cpp", "content": "#include \"decode.h\"\n#include \"capture.h\"\n\nnamespace netprobe {\n\nint decode_frame(const char* payload, int length) {\n    // A frame is accepted when its checksum stays under the session cap.\n    const int tag = packet_checksum(payload, length);\n    return tag < 500 ? tag : -1;\n}\n\n} // namespace netprobe\n", "edit": false}, {"path": "capture/capture.h", "content": "#pragma once\n\nnamespace netprobe {\n\n// Rolling checksum over a captured frame's payload bytes.\nint packet_checksum(const char* payload, int length);\n\n} // namespace netprobe\n", "edit": false}, {"path": "capture/capture.cpp", "content": "#include \"capture.h\"\n\nnamespace netprobe {\n\nint packet_checksum(const char* payload, int length) {\n    int sum = 0;\n    for (int i = 0; i < length; ++i) {\n        sum = (sum + static_cast<unsigned char>(payload[i])) % 1000;\n    }\n    return sum;\n}\n\n} // namespace netprobe\n", "edit": false}, {"path": "app/main.cpp", "content": "#include <iostream>\n\n#include \"decode.h\"\n\nint main() {\n    const char payload[] = \"FRAME\";\n    const int tag = netprobe::decode_frame(payload, 5);\n    std::cout << \"integrity tag=\" << tag << \"\\n\";\n    if (tag < 0) {\n        std::cout << \"UNEXPECTED RESULT\\n\";\n        return 1;\n    }\n    std::cout << \"probe OK\\n\";\n    return 0;\n}\n", "edit": false}], "hints": [{"head": "read the error precisely", "body": "The error is `undefined reference to ...packet_checksum...`. Which\nobject file is complaining? It is NOT main.cpp's object. A library's\nown object is failing to find a symbol in ANOTHER library. Keep that."}, {"head": "how static archives really work", "body": "The linker walks the link line once, left to right. For each static\narchive it extracts ONLY the members that satisfy symbols undefined\nAT THAT MOMENT. A library listed too early has already been passed by\nthe time a later library creates the need for it. Now look at the\norder in app/CMakeLists.txt: which library comes first, which one\nactually needs the other's symbols?"}, {"head": "the fragile fix vs the durable fix", "body": "Reordering to `decode capture` satisfies the linker today. It also\nmeans every executable that uses these libraries must know their\ninternal dependency and list them in dependency order - and if a\ncircular call ever appears, no order works and people reach for\n`--start-group` hacks. The durable fix: tell CMAKE about the\ndependency, once, on the library that owns it -\n`target_link_libraries(decode PUBLIC capture)` - and let the app link\nonly `decode`. CMake then computes the correct order for every\nconsumer, even repeating archives for cycles."}, {"head": "The rule of thumb", "body": "Libraries that use each other should declare it. Executables should\nlink the top of the dependency graph, not the whole graph, and\ncertainly not in hand-maintained order."}], "post": "# Lab 03 - Post-mortem\n\n## Symptom\n\n```\n/usr/bin/ld: libdecode.a(decode.cpp.o): in function `netprobe::decode_frame...':\ndecode.cpp:(.text+...): undefined reference to `netprobe::packet_checksum(char const*, int)'\ncollect2: error: ld returned 1 exit status\n```\n\n## Root cause\n\n`app/CMakeLists.txt` listed `capture decode` as link libraries.\nBoth are proper CMake targets, but NOTHING ever told CMake that\n`decode` depends on `capture`, so CMake preserved the listed order:\n`main.o libcapture.a libdecode.a`.\n\nGNU ld makes a single left-to-right pass. When it saw `libcapture.a`,\nnothing was yet undefined, so it extracted nothing. When it saw\n`libdecode.a`, it extracted `decode.cpp.o` - which created a NEW\nundefined symbol, `packet_checksum`. But `libcapture.a` was already\nbehind it. No library remained to satisfy the symbol. Error.\n\nThe information \"decode uses capture\" existed only in decode's\n`#include` - invisible to the build system's dependency graph.\n\n## The fix (one line, on the library that owns the dependency)\n\nIn `decode/CMakeLists.txt` - declare the dependency, and delete the\nhardcoded `../capture` include path that papered over its absence:\n\n```cmake\ntarget_link_libraries(decode PUBLIC capture)\n```\n\nThe PUBLIC link also propagates capture's include directories to\ndecode's own compile, so the relative-path hack becomes unnecessary.\nAnd in `app/CMakeLists.txt`, link only `decode`:\n\n```cmake\ntarget_link_libraries(netprobe_cli PRIVATE decode)\n```\n\nCMake now knows the dependency graph. It places `libdecode.a` before\n`libcapture.a` on every consumer's link line - and if a cycle ever\nappears, it repeats archives as needed. One declaration, correct\neverywhere, forever.\n\n## The diagnosis method (what to keep)\n\n1. `undefined reference` with a LIBRARY's object as the victim means\n   ordering or missing transitive linkage - not a missing library.\n2. Prove the symbol exists: `nm libcapture.a | grep checksum` (look\n   for ` T ` - defined text symbol). If it's there, the archive is\n   fine; the ORDER is wrong.\n3. Check what the build system knows: does any\n   `target_link_libraries` connect the two libraries? If the\n   dependency lives only in `#include`s, the link line is hand-rolled\n   and will rot.\n4. Fix the graph, not the list. Manual order is a patch; declared\n   dependencies are the cure.\n\n## Why reordering stays the wrong fix\n\n`target_link_libraries(netprobe_cli PRIVATE decode capture)` links\ngreen today. Tomorrow someone adds a callback from capture into decode\n- a real pattern in protocol code - and every executable in the repo\nneeds its link list shuffled again, or someone adds `--start-group`\nand link times creep up. The dependency belongs in ONE place: the\nlibrary that has it.\n"}];
+
+// ---------- helpers ----------
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function md(src){
+  const lines = src.split('\n'); let out='', i=0, para=[], list=null;
+  const inl = t => esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  const flushP=()=>{ if(para.length){ out+='<p>'+inl(para.join(' '))+'</p>'; para=[]; } };
+  const flushL=()=>{ if(list){ out+='<'+list.t+'>'+list.items.map(x=>'<li>'+inl(x)+'</li>').join('')+'</'+list.t+'>'; list=null; } };
+  while(i<lines.length){
+    const l=lines[i];
+    if(l.startsWith('```')){ flushP();flushL(); let code=[]; i++; while(i<lines.length && !lines[i].startsWith('```')){code.push(lines[i]);i++;} out+='<pre><code>'+esc(code.join('\n'))+'</code></pre>'; i++; continue; }
+    let m;
+    if((m=l.match(/^#{1,3}\s+(.*)/))){ flushP();flushL(); out+='<h2>'+inl(m[1])+'</h2>'; }
+    else if((m=l.match(/^\s*([-*])\s+(.*)/))||(m=l.match(/^\s*(\d+)\.\s+(.*)/))){ flushP(); const t=/\d/.test(m[1])?'ol':'ul'; if(!list||list.t!==t){flushL(); list={t,items:[]};} list.items.push(m[2]); }
+    else if(/^\s{2,}\S/.test(l) && list){ list.items[list.items.length-1]+=' '+l.trim(); }
+    else if(!l.trim()){ flushP();flushL(); }
+    else { flushL(); para.push(l.trim()); }
+    i++;
+  }
+  flushP();flushL(); return out;
+}
+const stripC = t => t.replace(/#.*$/gm,'');
+function tll(files){ // target -> [{lib,vis}]
+  const map={}; const re=/target_link_libraries\s*\(\s*([\w:.-]+)\s+([^)]*)\)/gi;
+  for(const f of files){ let m; const txt=stripC(f); while((m=re.exec(txt))){ const t=m[1]; const toks=m[2].split(/\s+/).filter(Boolean); let vis=null; (map[t]=map[t]||[]);
+    for(const k of toks){ if(/^(PUBLIC|PRIVATE|INTERFACE)$/.test(k)) vis=k; else map[t].push({lib:k,vis}); } } }
+  return map;
+}
+const balanced = t => { let d=0; for(const c of stripC(t)){ if(c=='(')d++; if(c==')')d--; if(d<0)return false;} return d===0; };
+
+// ---------- simulation engines: return {lines:[[cls,text]], result:'good'|'warn'|'bad', title, note} ----------
+const ENGINES = {
+lab1(F){
+  const L=[]; const p=t=>L.push(['p',t]), o=(c,t)=>L.push([c,t]);
+  const all=Object.values(F);
+  p('$ ./verify.sh'); o('dim','[1/3] configure');
+  for(const [n,t] of Object.entries(F)) if(!balanced(t)){ o('bad','CMake Error at '+n+': Parse error. Unbalanced parentheses.'); o('bad','FAIL: configure step failed.'); return {lines:L,result:'bad',title:'Configure failed',note:'A parenthesis is unbalanced in '+n+'.'}; }
+  const D=tll(all.filter(Boolean));
+  const algo=D.algo||[], app=D.netsim_cli||[];
+  const algoCore=algo.find(d=>d.lib==='core'), appCore=app.find(d=>d.lib==='core'), appAlgo=app.find(d=>d.lib==='algo');
+  o('dim','[2/3] build'); o('dim','[ 16%] Building CXX object core/CMakeFiles/core.dir/core.cpp.o'); o('dim','[ 33%] Linking CXX static library libcore.a');
+  if(!algoCore){ o('dim','[ 50%] Building CXX object algo/CMakeFiles/algo.dir/algo.cpp.o'); o('bad','algo/algo.h:3:10: fatal error: core.h: No such file or directory'); o('bad','FAIL: build step failed.'); return {lines:L,result:'bad',title:'algo no longer sees core',note:'algo.cpp includes algo.h which includes core.h, so algo must still link core. You removed that relationship.'}; }
+  o('dim','[ 50%] Building CXX object algo/CMakeFiles/algo.dir/algo.cpp.o'); o('dim','[ 66%] Linking CXX static library libalgo.a');
+  if(!appAlgo){ o('dim','[ 83%] Building CXX object app/CMakeFiles/netsim_cli.dir/main.cpp.o'); o('bad','app/main.cpp:3:10: fatal error: algo.h: No such file or directory'); o('bad','FAIL: build step failed.'); return {lines:L,result:'bad',title:'The app lost algo',note:'netsim_cli has to link algo to get its headers.'}; }
+  const propagated = algoCore.vis!=='PRIVATE';
+  if(!propagated && !appCore){ o('dim','[ 83%] Building CXX object app/CMakeFiles/netsim_cli.dir/main.cpp.o'); o('bad','In file included from app/main.cpp:3:'); o('bad','algo/algo.h:3:10: fatal error: core.h: No such file or directory'); o('bad','    3 | #include "core.h"'); o('bad','      |          ^~~~~~~~'); o('bad','compilation terminated.'); o('bad','FAIL: build step failed.'); return {lines:L,result:'bad',title:'Failing: core.h not found',note:'The first error is a compile error in the app, not a link error. Ask which target hands include paths to app, and what that target promised.'}; }
+  o('dim','[ 83%] Building CXX object app/CMakeFiles/netsim_cli.dir/main.cpp.o'); o('dim','[100%] Linking CXX executable netsim_cli'); o('dim','[3/3] run'); o('ok','after 6 rounds: window=64'); o('ok','simulation OK'); o('ok','PASS: lab 01 fixed. The full build-run chain is green.');
+  if(propagated) return {lines:L,result:'good',title:'Root cause fixed',note:'algo now declares what its public header exposes ('+(algoCore.vis||'plain signature')+' on core), so every consumer inherits core automatically.'};
+  return {lines:L,result:'warn',title:'Green, but you hid the bug',note:'The app now links core directly. That compensates for algo\'s wrong interface: the next consumer of algo hits the same wall. The declaration that lies is target_link_libraries(algo PRIVATE core). Change it, then remove the workaround.'};
+},
+lab2(F){
+  const L=[]; const p=t=>L.push(['p',t]), o=(c,t)=>L.push([c,t]);
+  const txt=F['app/CMakeLists.txt']; const c=stripC(txt);
+  p('$ ./verify.sh'); o('dim','[1/4] configure');
+  if(!balanced(txt)){ o('bad','CMake Error at app/CMakeLists.txt: Parse error. Unbalanced parentheses.'); o('bad','FAIL: configure step failed.'); return {lines:L,result:'bad',title:'Configure failed',note:'Unbalanced parentheses.'}; }
+  if(!/add_executable\s*\(\s*datalog_cli/.test(c)||!/target_link_libraries\s*\(\s*datalog_cli[^)]*datalog_core/.test(c)){ o('bad','FAIL: build step failed. datalog_cli must still be built and linked to datalog_core.'); return {lines:L,result:'bad',title:'The app lost its library',note:'Keep add_executable(datalog_cli ...) and the link to datalog_core. The bug is in the install, not the target graph.'}; }
+  o('dim','[2/4] build'); o('dim','[3/4] install to /tmp/tmp.k3Rq9xLw2a'); o('dim','-- Installing: /tmp/tmp.k3Rq9xLw2a/lib/libdatalog_core.so'); o('dim','-- Installing: /tmp/tmp.k3Rq9xLw2a/bin/datalog_cli');
+  let rpath=null, ok=false, how='';
+  const addIdx=c.search(/add_executable\s*\(\s*datalog_cli/);
+  let m=c.match(/set_target_properties\s*\(\s*datalog_cli\s+PROPERTIES[^)]*?INSTALL_RPATH\s+("([^"]*)"|(\S+))/i);
+  if(m) rpath=(m[2]!==undefined?m[2]:m[3]);
+  const g=c.match(/set\s*\(\s*CMAKE_INSTALL_RPATH\s+("([^"]*)"|([^\s)]+))/i);
+  if(!rpath && g && c.indexOf(g[0])<addIdx) rpath=(g[2]!==undefined?g[2]:g[3]);
+  if(!rpath && g && c.indexOf(g[0])>addIdx) how='late';
+  const sk=/SKIP_INSTALL_RPATH\s+(TRUE|ON|1)|CMAKE_SKIP_INSTALL_RPATH\s+(TRUE|ON|1)/i.test(c);
+  o('dim','[4/4] run the INSTALLED binary (from a neutral directory)');
+  let relocatable=false;
+  if(rpath && !sk){ const r=rpath.replace(/\\\$/g,'$'); if(/\$ORIGIN\/\.\.\/lib|\$\{ORIGIN\}\/\.\.\/lib/.test(r)){ok=true;relocatable=true;} else if(/CMAKE_INSTALL_PREFIX\}?\/lib|CMAKE_INSTALL_FULL_LIBDIR/.test(r)){ok=true;} }
+  if(!ok){
+    if(rpath&&!sk) o('dim','(binary carries RUNPATH: '+rpath+')');
+    o('bad','/tmp/tmp.k3Rq9xLw2a/bin/datalog_cli: error while loading shared libraries:'); o('bad','libdatalog_core.so: cannot open shared object file: No such file or directory'); o('bad','FAIL: the installed datalog_cli does not run correctly.');
+    let note='Build and install both succeeded. The loader fails before main(). The installed binary has no RUNPATH pointing at <prefix>/lib.';
+    if(how==='late') note='CMAKE_INSTALL_RPATH only applies to targets created after it is set. It is set after add_executable here, so datalog_cli never sees it.';
+    else if(sk) note='Skipping the install RPATH removes the only thing the loader could use. That is the opposite of the fix.';
+    else if(rpath) note='The RUNPATH you set does not lead to <prefix>/lib from where the binary is installed. Think about where bin and lib sit relative to each other.';
+    return {lines:L,result:'bad',title:'Failing at the loader',note};
+  }
+  o('ok','sample=4'); o('ok','logging OK'); o('ok','PASS: lab 02 fixed. The installed application runs anywhere.');
+  if(relocatable) return {lines:L,result:'good',title:'Root cause fixed',note:'You gave the installed binary an RPATH relative to itself ($ORIGIN/../lib), so the whole prefix can move and still run.'};
+  return {lines:L,result:'warn',title:'Green, but not relocatable',note:'An absolute prefix path works on the machine that installed it, then breaks the moment the tree is moved or packaged. $ORIGIN/../lib travels with the artifact.'};
+},
+lab3(F){
+  const L=[]; const p=t=>L.push(['p',t]), o=(c,t)=>L.push([c,t]);
+  p('$ ./verify.sh'); o('dim','[1/3] configure');
+  for(const [n,t] of Object.entries(F)) if(!balanced(t)){ o('bad','CMake Error at '+n+': Parse error. Unbalanced parentheses.'); o('bad','FAIL: configure step failed.'); return {lines:L,result:'bad',title:'Configure failed',note:'Unbalanced parentheses in '+n+'.'}; }
+  const D=tll(Object.values(F)); const dec=D.decode||[], app=D.netprobe_cli||[];
+  const decCap=dec.some(d=>d.lib==='capture');
+  const hack=/\.\.\/capture/.test(stripC(F['decode/CMakeLists.txt']));
+  o('dim','[2/3] build'); o('dim','[ 20%] Building CXX object capture/CMakeFiles/capture.dir/capture.cpp.o'); o('dim','[ 40%] Linking CXX static library libcapture.a');
+  if(!decCap && !hack){ o('dim','[ 60%] Building CXX object decode/CMakeFiles/decode.dir/decode.cpp.o'); o('bad','decode/decode.cpp:2:10: fatal error: capture.h: No such file or directory'); o('bad','FAIL: build step failed.'); return {lines:L,result:'bad',title:'decode cannot find capture.h',note:'Without the hardcoded include path, decode needs the dependency declared so it receives capture\'s include directory.'}; }
+  o('dim','[ 60%] Building CXX object decode/CMakeFiles/decode.dir/decode.cpp.o'); o('dim','[ 80%] Linking CXX static library libdecode.a'); o('dim','[ 90%] Building CXX object app/CMakeFiles/netprobe_cli.dir/main.cpp.o');
+  let line=app.map(d=>d.lib).filter((v,i,a)=>a.indexOf(v)===i);
+  if(!line.includes('decode')){ o('bad','app/main.cpp:3:10: fatal error: decode.h: No such file or directory'); o('bad','FAIL: build step failed.'); return {lines:L,result:'bad',title:'The app lost decode',note:'netprobe_cli should link decode.'}; }
+  if(decCap){ if(!line.includes('capture')) line.push('capture'); const di=line.indexOf('decode'), ci=line.indexOf('capture'); if(ci<di){ line.splice(ci,1); line.push('capture'); } }
+  const di=line.indexOf('decode'), ci=line.indexOf('capture');
+  const linkline='main.cpp.o '+line.map(x=>'lib'+x+'.a').join(' ');
+  if(ci<0 || ci<di){
+    o('dim','[100%] Linking CXX executable netprobe_cli'); o('dim','link line: '+linkline);
+    if(ci<0) { o('bad','/usr/bin/ld: libdecode.a(decode.cpp.o): in function `netprobe::decode_frame(char const*, int)\'') } else { o('bad','/usr/bin/ld: libdecode.a(decode.cpp.o): in function `netprobe::decode_frame(char const*, int)\''); }
+    o('bad','decode.cpp:(.text+0x1b): undefined reference to `netprobe::packet_checksum(char const*, int)\''); o('bad','collect2: error: ld returned 1 exit status'); o('bad','FAIL: build step failed.');
+    return {lines:L,result:'bad',title:'Undefined reference to packet_checksum',note:'The victim is libdecode.a\'s own object, not main.cpp. The symbol lives in libcapture.a, which the linker has already passed (or never saw). Look at the link line above and ask which library needs which.'};
+  }
+  o('dim','[100%] Linking CXX executable netprobe_cli'); o('dim','link line: '+linkline); o('dim','[3/3] run'); o('ok','integrity tag=466'); o('ok','probe OK'); o('ok','PASS: lab 03 fixed. The full build-run chain is green.');
+  if(decCap && !hack) return {lines:L,result:'good',title:'Root cause fixed',note:'decode declares that it uses capture, once, where the dependency lives. CMake now orders every consumer\'s link line correctly and the include-path hack is gone.'};
+  if(decCap && hack) return {lines:L,result:'warn',title:'Fixed, with a smell left behind',note:'The dependency is declared, so the hardcoded ../capture include path in decode/CMakeLists.txt is now redundant. Delete it.'};
+  return {lines:L,result:'warn',title:'Green today, fragile tomorrow',note:'Reordering satisfies the linker for this one executable. Every future consumer must repeat the order, and a circular call makes it impossible. Declare the dependency on decode instead, then link only decode from the app.'};
+}
+};
+
+// ---------- state + persistence ----------
+const SAVE_KEY='cmake-clinic-v1';
+const state={}; let current=0;
+LABS.forEach(l=>{ state[l.id]={files:Object.fromEntries(l.files.map(f=>[f.path,f.content])), tab:l.files.find(f=>f.edit).path, passed:false, runs:0, fails:0, opened:{}, give:false, out:null}; });
+function save(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify({current, labs:Object.fromEntries(LABS.map(l=>{
+    const S=state[l.id]; return [l.id,{files:S.files, tab:S.tab, passed:S.passed, runs:S.runs, opened:S.opened, give:S.give, out:S.out}];
+  }))})); }catch(e){}
+}
+function load(){
+  let d; try{ d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){ return; }
+  if(!d||!d.labs) return;
+  current=Math.min(Math.max(d.current|0,0), LABS.length-1);
+  for(const l of LABS){ const s=d.labs[l.id]; if(!s) continue; const S=state[l.id];
+    if(s.files) for(const f of l.files) if(f.edit && typeof s.files[f.path]==='string') S.files[f.path]=s.files[f.path];
+    if(s.tab && l.files.some(f=>f.path===s.tab)) S.tab=s.tab;
+    S.passed=!!s.passed; S.runs=s.runs|0; S.opened=s.opened||{}; S.give=!!s.give; S.out=s.out||null;
+  }
+}
+
+// ---------- terminal ----------
+// File paths the terminal mentions become jump links to editor tabs.
+function linkify(text){
+  let out=esc(text);
+  const paths=LABS[current].files.map(f=>f.path).sort((a,b)=>b.length-a.length);
+  for(const p of paths){ const ep=esc(p); if(out.includes(ep)) out=out.split(ep).join('<button class="fref" data-f="'+ep+'">'+ep+'</button>'); }
+  return out;
+}
+function termHTML(r){ return r.lines.map(([c,t])=>'<span class="'+c+'">'+linkify(t)+'</span>').join('\n'); }
+function playTerm(r, done){
+  const term=$('#term');
+  if(reduced){ term.innerHTML=termHTML(r); term.scrollTop=1e6; done(); return; }
+  term.innerHTML=''; let i=0;
+  (function step(){
+    if(i>=r.lines.length){ done(); return; }
+    const [c,t]=r.lines[i++];
+    const s=document.createElement('span'); s.className=c; s.innerHTML=linkify(t);
+    term.appendChild(s); term.appendChild(document.createTextNode('\n'));
+    term.scrollTop=1e6;
+    setTimeout(step, t.length>70?40:26);
+  })();
+}
+
+// ---------- UI ----------
+function verdictHTML(r){
+  const k=r.result; let extra='';
+  if(k!=='bad'){
+    if(current<LABS.length-1) extra='<div class="vbar"><button class="btn" id="nextlab">Next lab &rarr;</button></div>';
+    if(LABS.every(l=>state[l.id].passed)) extra+='<div class="alldone">All three patients discharged. The post-mortems below are the real prize.</div>';
+  }
+  return '<div class="verdict '+k+'"><b>'+esc(r.title)+'</b><br>'+esc(r.note)+extra+'</div>';
+}
+function renderNav(){
+  $('#nav').innerHTML=LABS.map((l,i)=>'<button class="'+(i===current?'on':'')+'" data-i="'+i+'"><small>Lab '+l.num+' &middot; '+l.speaker+'</small>'+esc(l.title)+(state[l.id].passed?'<span class="done">&#10003; fixed</span>':'')+'</button>').join('');
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{current=+b.dataset.i;render();save();});
+}
+function rungClass(S,i){
+  if(S.opened[i]) return 'open';
+  if(S.fails>=3 && !S.passed && l0(S)===i) return 'nudge';
+  return '';
+}
+function l0(S){ for(let i=0;i<99;i++){ if(!S.opened[i]) return i; } return -1; }
+function render(){
+  renderNav();
+  const l=LABS[current], S=state[l.id];
+  const tabs=l.files.map(f=>'<button data-p="'+f.path+'" class="'+(f.path===S.tab?'on':'')+'">'+(f.edit?'<span class="pen">&#9998;</span> ':'')+f.path+'</button>').join('');
+  const cur=l.files.find(f=>f.path===S.tab);
+  const rungs=l.hints.map((h,i)=>'<div class="rung '+rungClass(S,i)+'"><button data-r="'+i+'">Rung '+(i+1)+' <em>'+esc(h.head)+'</em></button><div class="body md">'+md(h.body)+'</div></div>').join('');
+  const canPM=S.passed||S.give;
+  $('#lab').innerHTML=
+  '<div class="card story" id="storycard"><h2>'+esc(l.title)+'</h2>'+(S.passed?'<div class="stamp">FIXED</div>':'')+'<div class="md">'+md(l.story)+'</div></div>'+
+  '<div class="grid">'+
+    '<div class="card"><h3>The project</h3>'+
+      '<div class="tabs">'+tabs+'</div>'+
+      '<div class="editor">'+
+        '<span class="badge '+(cur.edit?'rw':'')+'">'+(cur.edit?'editable':'read-only')+'</span>'+
+        (cur.edit?'<textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="'+cur.path+'">'+esc(S.files[cur.path])+'</textarea>':'<pre>'+esc(cur.content)+'</pre>')+
+      '</div>'+
+      '<div class="bar"><button class="btn" id="run">&#9654; Run verify.sh</button><button class="btn ghost" id="reset">Reset files</button><span class="kbd">ctrl+enter runs</span></div>'+
+    '</div>'+
+    '<div class="card"><h3>Terminal <span style="color:var(--dim);font-size:.75rem;text-transform:none;letter-spacing:0">(simulated)</span></h3>'+
+      '<div class="term" id="term" aria-live="polite">'+(S.out?termHTML(S.out):'<span class="dim">Press Run to watch it fail. The failure is the lab: read the first error before touching anything.</span>')+'</div>'+
+      '<div id="verdict">'+(S.out?verdictHTML(S.out):'')+'</div>'+
+    '</div>'+
+  '</div>'+
+  '<div class="card"><h3>Hint ladder</h3>'+rungs+'</div>'+
+  '<div class="card" id="pmcard"><h3>Post-mortem</h3>'+
+    (canPM?'<div class="md pm">'+md(l.post)+'</div>':'<p class="locked">Locked until the build is green, or you are truly stuck.</p><button class="btn ghost" id="give">I\'m stuck - show it</button>')+
+  '</div>';
+  $('#lab').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.p;render();save();});
+  $('#lab').querySelectorAll('.rung > button').forEach(b=>b.onclick=()=>{const i=+b.dataset.r;S.opened[i]=!S.opened[i];S.fails=0;b.parentElement.className='rung '+(S.opened[i]?'open':'');save();});
+  const ed=$('#ed'); if(ed){ ed.oninput=()=>{S.files[cur.path]=ed.value;save();};
+    ed.onkeydown=e=>{ if(e.key==='Tab'){e.preventDefault();const s=ed.selectionStart;ed.value=ed.value.slice(0,s)+'    '+ed.value.slice(ed.selectionEnd);ed.selectionStart=ed.selectionEnd=s+4;S.files[cur.path]=ed.value;save();} if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();} }; }
+  $('#run').onclick=run;
+  $('#reset').onclick=()=>{ l.files.filter(f=>f.edit).forEach(f=>S.files[f.path]=f.content); S.out=null; S.fails=0; render(); save(); };
+  const g=$('#give'); if(g) g.onclick=()=>{S.give=true;render();save();};
+}
+// One delegated listener survives re-renders: file jumps + next lab.
+$('#lab').addEventListener('click', e=>{
+  const fr=e.target.closest('.fref');
+  if(fr){ const S=state[LABS[current].id]; if(S.tab!==fr.dataset.f && LABS[current].files.some(f=>f.path===fr.dataset.f)){ S.tab=fr.dataset.f; render(); save(); } return; }
+  if(e.target.closest('#nextlab')){ current=Math.min(current+1, LABS.length-1); render(); save(); window.scrollTo({top:0, behavior:reduced?'auto':'smooth'}); }
+});
+function unlockPM(l,S){
+  const pm=$('#pmcard'); if(pm && !pm.querySelector('.md.pm')) pm.innerHTML='<h3>Post-mortem</h3><div class="md pm">'+md(l.post)+'</div>';
+  const sc=$('#storycard'); if(sc && !sc.querySelector('.stamp')) sc.insertAdjacentHTML('beforeend','<div class="stamp new">FIXED</div>');
+}
+function run(){
+  const l=LABS[current], S=state[l.id];
+  const files={}; l.files.forEach(f=>{files[f.path]=f.edit?S.files[f.path]:f.content;});
+  const r=ENGINES[l.engine](files); S.runs++;
+  const firstPass=!S.passed && r.result!=='bad';
+  S.out=r;
+  if(r.result!=='bad'){ S.passed=true; S.fails=0; } else { S.fails++; }
+  $('#verdict').innerHTML='';
+  playTerm(r, ()=>{
+    $('#verdict').innerHTML=verdictHTML(r);
+    if(firstPass){ renderNav(); unlockPM(l,S); }
+    else if(r.result==='bad' && S.fails===3){ render(); } // arm the hint nudge
+    save();
+  });
+}
+load();
+render();
+</script>
+</body>
+</html>

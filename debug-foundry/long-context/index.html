@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Long context · Debug Foundry</title>
+<meta name="description" content="Watch a prompt outgrow the model twice: positions run out, then memory does, and a rotation trick plus a ring of devices stretch attention to a million tokens. A small interactive simulation.">
+<meta property="og:title" content="Long context · Debug Foundry">
+<meta property="og:description" content="Attention at a million tokens. Watch RoPE rotate positions into tokens, and a ring of devices pass the KV cache around until every token has seen everything.">
+<meta property="og:image" content="/og/long-context.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/long-context.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>/* all widths: compact strip docked to the canvas bottom edge - under 10% of the canvas and clear of the central 60% zone at every canvas height (gate overlay rule); the top-right card dipped into the zone's corner at >=1280 (Nov 20 gate sweep) */ .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:4px 12px;display:flex;flex-direction:row;gap:.6em;justify-content:center;text-align:center}.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .numbers{overflow-wrap:anywhere}
+  @media (max-width:400px){
+    /* phone: compact strip docked to the canvas bottom edge - under 10% of
+       the canvas and clear of the central zone (gate overlay rule; same
+       treatment as copy-elision-rvo / load-balancer) */
+    .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+    /* the cap's mechanism name stays carried by the step caption + red 3D tag */
+    .stage .meter>#meterCap{display:none}
+    .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M17.2 17.2 19 19M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>A million tokens don't fit. Twice over. Both walls have a <em>door.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/long-context.png" alt="Finished state of the long context simulation: a long row of token cubes feeding four device boxes arranged in a ring, a cache block moving between them" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">The prompt</span><span class="meterL2"><span class="num" id="meterNum">keeps growing</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>128k tokens</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A million tokens</span></label>
+        <label><input type="radio" name="variant" value="2"><span>Past the training length</span></label>
+      </div>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>The whole book, not a page of it: codebases, legal archives, a year of support tickets. Long context is what lets the model read everything you have instead of a summary of it.</li>
+      <li>Two walls stand in the way, and this chapter opens both doors: attention needs to know where tokens are (positions run out past the training length, RoPE's door), and the KV cache from the earlier chapter grows with every token (memory runs out, the ring's door).</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>Two different mechanisms share this chapter, and they are not the same idea wearing two hats. The first is <em>positional encoding.</em> RoPE, rotary position embedding, doesn't add a position to a token; it rotates pairs of components of each token's query and key vectors by position-dependent angles, at several frequencies (the scene shows one component pair in a 2D plane, not the whole embedding; the value vectors are untouched). Under the standard assumptions the rotated query-key dot product depends on the relative rotation between two positions, but the tokens' content still decides what actually gets attended; distance alone determines nothing. The honest caveat: rotate far enough and you're in angles the model never saw in training, and extrapolation past the training length is not automatically reliable. Quality degrades rather than cliffs, and position interpolation, linearly rescaling the angles so unseen ones land in trained territory, is the named fix (that's the third ending). The second mechanism is <em>distributed computation.</em> Ring attention splits the sequence into blocks across devices and circulates the key/value blocks around the ring, while each device accumulates exact attention with an online softmax: no averaging of independently normalized block outputs, and masks and global token positions kept consistent. After one lap, every token has attended to everything, and no device ever held the whole cache. The ring is an algorithm schedule, not hardware cabling: it cuts per-device storage, not the quadratic attention arithmetic, and the network between devices becomes the bottleneck the load balancer chapter would recognize. Training and prefill parallelize this way; autoregressive decoding is a different regime. And this is neither sliding-window nor sparse attention: every token still sees every token. It is the system-design part's own move, sharding, wearing a math costume.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>The growing prompt comes first: two walls are about to appear, and both need the same motivation.</li>
+      <li>The position wall before the memory wall: RoPE is the smaller, prettier idea, and it fails alone. The cache still doesn't fit.</li>
+      <li>The rotation is shown before it's named: tokens visibly turning beats the formula.</li>
+      <li>The ring comes after the cache problem is stated plainly: four devices, one lap, everything attended.</li>
+      <li>Extrapolation comes last: it's the honest limit of door number one, and the reason "a million tokens" is an engineering number, not a math one.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>This is a toy: dozens of token cubes stand in for a million tokens, four devices for a datacenter, and the "quality" of extrapolated positions is a hand-set fade, not a measurement. Real long-context systems report their own context lengths and degradation curves: the cited papers carry the measured behavior. Blockwise attention can also differ numerically from dense attention under finite precision, and real speedups depend on block size, topology, communication overlap and hardware. And long context doesn't make attention cheap: a million-token prompt is a bill, not a feature flag.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

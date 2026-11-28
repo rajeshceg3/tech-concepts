@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>The KV cache · Debug Foundry</title>
+<meta name="description" content="Keep the past without rebuilding it. See what a KV cache saves, what it still reads, and how pages share memory. A small interactive simulation of the KV cache and paged attention.">
+<meta property="og:title" content="The KV cache · Debug Foundry">
+<meta property="og:description" content="Keep the past without rebuilding it. See what a KV cache saves, what it still reads, and how pages share memory.">
+<meta property="og:image" content="/og/kv-cache.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/kv-cache.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Keep the past. <em>Don't rebuild it.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/kv-cache.png" alt="Finished state of the KV cache simulation" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Cache strategy" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="nocache"><span>No cache</span></label>
+        <label><input type="radio" name="variant" value="kvcache"><span>KV cache</span></label>
+        <label><input type="radio" name="variant" value="paged"><span>Paged</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Conversation length</span>
+      <input class="plain" type="range" id="lenSlider" min="1" max="16384" value="2049" step="1" aria-label="Conversation length in tokens">
+      <span class="readout" id="lenReadout">2,049 tokens</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it saves</h2>
+    <p>During causal decoding, later tokens cannot change earlier tokens' keys and values. A key is a vector used for matching; a value is a vector mixed into the attention output. The KV cache retains those vectors, at each layer, so the model computes only the new token's pair. Attention still uses the cached keys and values. It does not stop reading the past, and a constant-size append is not the total memory traffic of a decode step.</p>
+    <h2>Memory is the trade</h2>
+    <p>The example uses 32 layers, 8 key-value heads, a head size of 128, and 2 bytes per value. Two vectors per token give 131,072 bytes, or 128 KiB, per token. Cache size grows with token count. These are chosen model dimensions, not a claim about every 8B model. The number panel reports retained bytes, not a GPU bandwidth benchmark. Full attention still has growing context reads; retaining K/V does not make all generation work linear.</p>
+    <h2>What pages change</h2>
+    <p>PagedAttention reads key-value blocks through a mapping from logical blocks to physical memory. Physical blocks do not have to be adjacent. Fixed-size blocks can be allocated as a sequence grows, rather than reserving the maximum length up front. Within one sequence only the final allocated block can be partially filled. With the illustrative 16-token block size, that leaves at most 15 unused token slots, not a promise of zero total system overhead.</p>
+    <p>Multiple sequences can share cached blocks for an identical past. The matching context, model and cache representation must be compatible. Prefix sharing needs management such as reference counts and copy-on-write: a shared block is copied before a write would change another sequence's past. Sharing is not permission to reuse unrelated private conversations.</p>
+    <h2>Before you rely on it</h2>
+    <p>The six pairs, press, read rails and memory bays are a physical mechanism diagram. They are not to scale, a memory layout specification, a GPU trace, or measured performance. Blue and gold stand for K and V, not different memory technologies. The cache is typically in GPU memory; the processor still reads it. Exact cache sizes and supported sharing depend on the model and serving system.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

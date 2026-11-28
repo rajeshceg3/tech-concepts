@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>The tokenizer · Debug Foundry</title>
+<meta name="description" content="Replay a frozen character-BPE merge list, then look up token IDs in a toy vocabulary.">
+<meta property="og:title" content="The tokenizer · Debug Foundry">
+<meta property="og:description" content="A small character-BPE example separates learning merge rules from replaying them.">
+<meta property="og:image" content="/og/tokenizer.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/tokenizer.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .numbers{overflow-wrap:anywhere}
+@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+<style>.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .seg label{flex-shrink:1}.sandbox .numbers{overflow-wrap:anywhere}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l-1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>From text to tokens. <em>Then to IDs.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/tokenizer.png" alt="Two final tokens, hug and s, above a toy vocabulary table" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="split"><span>Three rules</span></label>
+        <label><input type="radio" name="variant" value="ids"><span>Token IDs</span></label>
+        <label><input type="radio" name="variant" value="short"><span>One rule</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Split a word</span>
+      <div class="seg" role="radiogroup" aria-label="Word to split" id="wordSeg">
+        <label><input type="radio" name="word" value="hugs" checked><span>hugs</span></label>
+        <label><input type="radio" name="word" value="pug"><span>pug</span></label>
+        <label><input type="radio" name="word" value="pun"><span>pun</span></label>
+        <label><input type="radio" name="word" value="bun"><span>bun</span></label>
+      </div>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>Training is different from tokenizing</h2>
+    <p>A tokenizer maps text to token pieces and integer IDs. This character-based byte-pair encoding (BPE) toy learns three merge rules from a tiny weighted dataset: hug 10 times, pug 5, pun 12, bun 4 and hugs 5. Weighted adjacent-pair counts choose u + g (20 occurrences), then u + n (16), then h + ug (15). Each chosen pair is replaced across the training dataset before counting the next one.</p>
+    <h2>Replay a saved list</h2>
+    <p>At tokenization time the list is fixed. Start from the input characters, then apply the saved rules in rank order, joining matching adjacent pieces. Skip rules with no match. In hugs this gives h/u/g/s, then h/ug/s, then hug/s. The u + n rule is skipped. The input does not train a new tokenizer. The comparison with one saved rule is a different tokenizer, not a user-controlled speed setting in a deployed model.</p>
+    <h2>IDs are table entries</h2>
+    <p>Our base vocabulary is [UNK], b, g, h, n, p, s, u, assigned IDs 0 through 7. The learned ug, un and hug entries get IDs 8, 9 and 10. Thus hug/s maps to 10/6. These are made-up IDs, not values from a production model. Numbers do not encode semantic distances. A model uses IDs to select learned vectors called embeddings; an ID is not itself an embedding.</p>
+    <h2>What the toy leaves out</h2>
+    <p>Only preset lowercase words are available in the scene. It does not simulate normalization, whitespace, punctuation, special tokens or byte fallback. The model code maps an unseen character to [UNK], which loses the original character. Many byte-level BPE systems instead start from a byte alphabet and can represent arbitrary UTF-8 input without this toy's unknown-character limitation. Not all tokenizers use BPE. Real token boundaries and counts depend on the exact tokenizer configuration. Use a provider's tokenizer for context limits and billing, never these toy counts.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

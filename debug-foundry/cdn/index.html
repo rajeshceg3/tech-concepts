@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>CDN · Debug Foundry</title>
+<meta name="description" content="Watch the same answer travel across the world once, then never again: edge caches near the clients miss, fill, and serve hits while the origin barely works. A small interactive simulation of a CDN.">
+<meta property="og:title" content="CDN · Debug Foundry">
+<meta property="og:description" content="Move the answer closer. Watch an edge cache miss once to the origin, then serve its region's hits, while a second region's edge stays cold until its own first ask.">
+<meta property="og:image" content="/og/cdn.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/cdn.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+  <style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Send the bytes across the world once. Then serve them from <em>next door.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/cdn.png" alt="Finished state of the CDN simulation: an origin on the left, two regions each with an edge cache answering their clients" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Origin</span><span class="meterL2"><span class="num" id="meterNum">every request</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>Both regions warm</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A new region's first day</span></label>
+        <label><input type="radio" name="variant" value="2"><span>Private, per-user data</span></label>
+      </div>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>The caching chapter kept hot answers beside one server. A CDN is the same move at world scale: edge caches in many regions, so the long trip to the origin happens once per region, not once per user.</li>
+      <li>Static, shareable bytes gain the most: images, video, scripts, downloads. Per-user or private responses must not be shared-cached at all. They still travel to the origin every time, as the third sandbox replay shows.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>Your request doesn't simply go to the geographically nearest edge: the provider steers you with its own routing (DNS or anycast), and "nearby" doesn't guarantee lowest latency. Network paths aren't straight lines. Each edge is an independent cache keyed on the URL (plus query strings and selected headers, depending on rules), so region B's first ask misses even after region A is warm; many providers add a shield layer so one region's miss doesn't become a storm of origin fetches, which isn't shown. Freshness is governed by cache-control and TTLs, and a purge or invalidation is not instantaneous worldwide. This toy's policy is a TTL plus a purge that arrives after a delay. A CDN caches responses at the edge; it is not database replication and not a copy of your application. Misses still pay the full trip plus the fill, TLS setup, payload size and connection reuse change real numbers, and a CDN does not make every site universally faster, safer or cheaper.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>The distance is the problem, so the long trip comes first: one client, one origin, one slow answer.</li>
+      <li>Repetition across regions is the opportunity: the same bytes, asked from everywhere, each paying the full distance.</li>
+      <li>Edges arrive only then, so their job is obvious: the answer, kept near the clients.</li>
+      <li>A miss before hits, because every edge starts empty and its first ask still pays the long trip.</li>
+      <li>The second region's cold start comes before freshness: independent caches are half the design; knowing when they're wrong is the other half.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>This is a toy: one origin, two regions, one hot public answer, hand-set timings ("~180 ms" far, "~15 ms" near are illustrative, not measurements, and shorter distance is not guaranteed lower latency). "9 of 10 at the edges" is this toy's hit rate over its declared requests. Real rates depend on content eligibility, TTLs, traffic shape and cache size. The tray's geography is a teaching layout, not a map of anyone's network; the cited providers run hundreds of locations with their own routing and measured numbers.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

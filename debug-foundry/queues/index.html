@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Message queues · Debug Foundry</title>
+<meta name="description" content="See queued work, bounded waiting, overload, retries and an atomic ID guard. A small interactive simulation.">
+<meta property="og:title" content="Message queues · Debug Foundry">
+<meta property="og:description" content="See a queued job, six waiting slots, overload and the difference between repeating a delivery and repeating its effect.">
+<meta property="og:image" content="/og/queues.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/queues.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+<style>
+.sandbox,.ctl {min-width:0;}
+#variantSeg {flex-wrap:wrap;gap:4px;border-radius:18px;max-width:100%;}
+#variantSeg label {flex:0 1 auto;}
+#variantSeg span {white-space:nowrap;}
+</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M17.2 17.2 19 19M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Save the job. <em>Do the work later.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/queues.png" alt="A six-slot queue on the left, one worker in the middle and reports with a completed-job ID on the right" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+    
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="calm"><span>Calm arrivals</span></label>
+        <label><input type="radio" name="variant" value="burst"><span>Twelve at once</span></label>
+        <label><input type="radio" name="variant" value="overload"><span>Overload</span></label>
+        <label><input type="radio" name="variant" value="before"><span>Early crash</span></label>
+        <label><input type="radio" name="variant" value="unsafe"><span>Duplicate effect</span></label>
+        <label><input type="radio" name="variant" value="safe"><span>Atomic ID guard</span></label>
+      </div>
+    </div>
+    <div class="ctl"><label for="timeSlider" class="lbl">Compare at time</label><input id="timeSlider" type="range" min="0" max="12" step="0.1" value="4.2"><output id="timeReadout">4.2 seconds</output></div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>Save work for later</h2>
+    <p>A request asks a server for something. Building a report may take longer than the user wants to wait. The server can save a job, an instruction to build it, in a queue. A worker takes that job later. The reply must distinguish accepted from completed. A durable accepted reply needs the broker's appropriate confirmation and persistence settings; this scene assumes acceptance succeeds and does not simulate a broker outage.</p>
+    <h2>Work and acknowledgement are separate</h2>
+    <p>An acknowledgement tells the queue that a delivery can be removed. It is not the report itself. A worker can build the report and crash before the acknowledgement arrives. This toy retains one in-flight delivery until acknowledgement or timeout, with a single worker and no prefetch beyond that one job. It uses an SQS-like visibility timeout to make an unacknowledged job ready again. RabbitMQ manual acknowledgements instead requeue on channel or connection failure; they are not the same protocol. Real at-least-once systems can also duplicate deliveries for other reasons, even during a visibility interval.</p>
+    <h2>A buffer buys time</h2>
+    <p>Six slots hold waiting jobs, not the worker's active delivery. Twelve simultaneous arrivals accept one active job and six waiting jobs, rejecting five. This is this toy's chosen overflow policy, not a claim about every broker. A worker needs 1 second to build a report and another 0.2 seconds until acknowledgement. Calm mode sends six jobs 1.6 seconds apart. Overload sends 24 jobs 0.2 seconds apart. Waiting, in-flight, acknowledged, rejected and not-yet-arrived always add up to the number of jobs.</p>
+    <h2>Repeated delivery is not a repeated effect</h2>
+    <p>The crash examples start fresh with job 7. First delivery is at 0.4 seconds. An early crash at 0.9 happens before the report exists. A late crash at 1.5 happens after the first report was built at 1.4 but before acknowledgement. Visibility expires at 2.4, redelivery occurs at 2.8, and the second attempt finishes at 3.8 and acknowledges at 4.0. Without a guard the late-crash example builds two reports.</p>
+    <p>The guarded example assumes that the report and a unique completed-job ID are committed together as one atomic database transaction. A retry sees that ID and skips the effect. Merely checking an ID and then separately doing the work leaves a race or crash gap. External effects such as charging a card or sending an email need their own safe protocol; a local ID table alone does not guarantee exactly-once effects across systems. This scene demonstrates a restricted database effect, not universal exactly-once processing.</p>
+    <h2>Limits</h2>
+    <p>Fixed times are teaching choices, not broker defaults or benchmarks. There is one worker, one retry and no broker failure, retention expiry, retry backoff, poison-job handling or dead-letter queue. A real retry policy needs bounds and a way to inspect failed jobs. This is a work queue, not publish-subscribe. Ordering in this toy comes from its one worker; do not infer global completion order for real queues.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

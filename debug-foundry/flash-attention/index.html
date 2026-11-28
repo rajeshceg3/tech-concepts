@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Set the theme before first paint so there is no flash. -->
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>FlashAttention · Debug Foundry</title>
+<meta name="description" content="Watch attention drop its biggest memory bill, tile by tile. A small interactive simulation of FlashAttention.">
+<meta property="og:title" content="FlashAttention · Debug Foundry">
+<meta property="og:description" content="Watch attention drop its biggest memory bill, tile by tile.">
+<meta property="og:image" content="/og/flash-attention.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/flash-attention.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Watch attention drop its memory bill, <em>tile by tile.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/flash-attention.png" alt="Finished state of the FlashAttention simulation" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Attention variant" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="flash"><span>FlashAttention</span></label>
+        <label><input type="radio" name="variant" value="standard"><span>Materialized table</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Sequence length</span>
+      <input class="plain" type="range" id="lenSlider" min="8" max="13" value="10" step="1" aria-label="Sequence length, power of two">
+      <span class="readout" id="lenReadout">N = 1,024</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What changes</h2>
+    <p>Attention compares a query with keys to produce scores, then uses softmax to turn those scores into weights for mixing values. A token is a small piece of text. GPU memory, often called high-bandwidth memory (HBM), holds the large inputs. The chip has a smaller, faster workspace, often called SRAM. FlashAttention computes small blocks on chip and avoids writing the full score or probability table to HBM.</p>
+    <h2>Why the running state works</h2>
+    <p>For each query row, keep a maximum score, a weight sum, and a weighted mix of values. Subtracting the maximum before taking exponentials keeps the calculation stable. When a new tile increases that maximum, multiply both old sums by exp(old maximum - new maximum), then add the new tile's contributions. Divide the final weighted mix by the weight sum. The example uses scalar values to make this testable; real values are vectors.</p>
+    <h2>What the picture does not prove</h2>
+    <p>The eight-by-eight grid shows one unmasked attention head. A causal mask changes which scores are used. The slider calculates the footprint of one square score table at two bytes per element, not total memory, memory traffic, or a measured speedup. Implementations can overwrite intermediate buffers rather than keep separate score and probability tables.</p>
+    <p>FlashAttention is exact attention in real arithmetic, with floating-point rounding differences in practice. It does not remove all memory traffic or the quadratic arithmetic of dense attention. Inputs, outputs and running state remain. This chapter focuses on the forward pass; training can recompute score tiles during the backward pass. Single-token decoding has one query row, not a square score table, and is not modeled by this slider.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

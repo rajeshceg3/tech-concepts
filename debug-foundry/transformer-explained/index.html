@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<title>Transformer model explained | Debug Foundry</title>
+<style>
+:root{
+  --bg:#f8f3e7;--card:#fffaf0;--ink:#2b2620;--mut:#524c40;--line:#cfc5ae;--soft:#efe6d1;
+  --red:#9c3f17;--blu:#2f5fb3;--grn:#41713c;--on-acc:#ffffff;--acc:#9c3f17;--shadow:rgba(60,40,10,.14);
+}
+html[data-theme="dark"]{
+  --bg:#16181f;--card:#1e232b;--ink:#f2ead9;--mut:#cfc6b2;--line:#454a56;--soft:#272c36;
+  --red:#ff9a6b;--blu:#9bbcff;--grn:#93d78d;--on-acc:#16181f;--acc:#ff9a6b;--shadow:rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto;height:100dvh;max-width:1100px;margin:0 auto;
+  padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+header{display:flex;align-items:center;gap:8px;min-height:52px}
+header h1{font-size:17px;line-height:1.15;margin:0;flex:1;font-weight:700}
+header h1 span{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:12px;min-width:44px;height:44px;
+  display:grid;place-items:center;font-size:15px;font-weight:600;padding:0 12px}
+.ib:hover{background:var(--soft)}
+#progress{height:5px;background:var(--soft);border-radius:3px;overflow:hidden;margin-bottom:6px}
+#progress i{display:block;height:100%;width:10%;background:var(--acc);transition:width .4s ease}
+main{position:relative;min-height:0;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+#stage svg{width:100%;height:100%;max-height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#extra{width:100%;max-width:520px}
+.scene{opacity:0;transition:opacity .4s ease,transform .4s ease;transform:translateX(var(--dx,14px))}
+.scene.in{opacity:1;transform:none}
+.scene.out{opacity:0;transform:translateX(var(--dxo,-14px));transition:opacity .32s ease,transform .32s ease}
+.pop{opacity:0;animation:pop .5s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:var(--d,0s);transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(6px)}to{opacity:1;transform:none}}
+.ink{fill:var(--ink)}.mut{fill:var(--mut)}.rd{fill:var(--red)}.bl{fill:var(--blu)}.gn{fill:var(--grn)}
+.card{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.soft{fill:var(--soft)}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.btn{cursor:pointer}
+.btn:focus-visible{outline:none}
+.btn:focus-visible rect{stroke:var(--blu);stroke-width:3}
+.sel rect.bg{fill:var(--acc);stroke:var(--acc)}
+.sel text{fill:var(--on-acc)}
+text{font-family:inherit}
+#cap{padding:8px 4px 6px;min-height:0}
+#cap h2{margin:0 0 3px;font-size:19px;line-height:1.2}
+#cap p{margin:0;font-size:16.5px;line-height:1.38}
+#cap p.try{color:var(--mut);font-size:15px;margin-top:4px}
+#nav{display:flex;align-items:center;gap:6px;padding:6px 0 8px}
+#nav .nb{height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:16px;width:64px}
+#nav .nb.next{width:84px;background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+#nav .nb:disabled{opacity:.5;cursor:default}
+#dots{flex:1;display:flex;justify-content:center}
+#dots button{width:20px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}
+#dots button i{width:11px;height:11px;border-radius:50%;background:var(--line);transition:all .3s;border:2px solid var(--line)}
+#dots button.done i{background:var(--mut);border-color:var(--mut)}
+#dots button[aria-current="step"] i{background:var(--acc);border-color:var(--acc);transform:scale(1.3)}
+#panel{position:fixed;inset:0 0 0 auto;width:min(340px,88vw);background:var(--card);border-left:1px solid var(--line);
+  box-shadow:-8px 0 30px var(--shadow);transform:translateX(105%);transition:transform .35s ease;z-index:5;
+  padding:16px 14px;overflow:auto;visibility:hidden}
+#panel.open{transform:none;visibility:visible}
+#panel h3{margin:0 0 4px;font-size:18px}
+#panel p.n{margin:0 0 10px;font-size:15px;color:var(--mut);line-height:1.4}
+#panel ol{list-style:none;margin:0;padding:0}
+#panel li button{width:100%;text-align:left;border:0;background:none;padding:10px 8px;border-radius:10px;font-size:16px;display:flex;gap:10px;align-items:baseline;min-height:44px}
+#panel li button:hover{background:var(--soft)}
+#panel li button[aria-current="step"]{background:var(--soft);font-weight:700}
+#panel li b{color:var(--acc);min-width:22px}
+@media(min-width:900px){
+  body{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:auto auto 1fr auto auto}
+  header,#progress,main,#cap,#nav{grid-column:1}
+  #panel{position:static;grid-column:2;grid-row:1/6;transform:none;visibility:visible;border:1px solid var(--line);border-radius:16px;box-shadow:none;margin:8px 0 8px 14px;width:auto}
+  #openp,#closep{display:none}
+  #cap h2{font-size:22px}#cap p{font-size:18px}
+}
+@media(max-width:380px){#dots button{width:16px}#nav .nb{width:56px;font-size:15px}#nav .nb.next{width:76px}#nav{gap:4px}.ib{padding:0 8px;min-width:40px}header h1{font-size:16px;min-width:0}}
+@media(prefers-reduced-motion:reduce){.scene,.scene.in,.scene.out{transition:none;transform:none}.pop{animation:none;opacity:1}#progress i,#dots button i,#panel{transition:none}}
+@media(max-height:640px){#cap p{font-size:15px}#cap p.try{font-size:14px}#cap h2{font-size:17px}}
+.sr{position:absolute;left:-9999px}
+.quiz{padding:2px 4px;display:grid;gap:6px}
+.quiz .q{font-size:16.5px;font-weight:700;line-height:1.3}
+.quiz button{min-height:44px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 12px;font-size:15.5px;line-height:1.25}
+.quiz button.ok{border-color:var(--grn);background:var(--soft);font-weight:700}
+.quiz button.no{border-color:var(--red)}
+.quiz .fb{font-size:15px;color:var(--mut);min-height:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Transformer model explained<span id="sub">Step 1 of 10</span></h1>
+  <button class="ib" id="openp" aria-label="Open step list" aria-expanded="false" aria-controls="panel">Steps</button>
+  <button class="ib" id="theme" aria-label="Switch light or dark theme">Dark</button>
+</header>
+<div id="progress" role="progressbar" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="Progress"><i></i></div>
+<main>
+  <div id="stage"><svg id="svg" viewBox="0 0 360 400" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="svgt"><title id="svgt">Step diagram</title><g id="scene"></g></svg><div id="extra"></div></div>
+</main>
+<section id="cap" aria-live="polite"><h2 id="ct"></h2><p id="cp"></p><p class="try" id="cy"></p></section>
+<nav id="nav" aria-label="Steps">
+  <button class="nb" id="prev" aria-label="Previous step">&larr; Back</button>
+  <div id="dots"></div>
+  <button class="nb next" id="next" aria-label="Next step">Next &rarr;</button>
+</nav>
+<aside id="panel" aria-label="Topic overview">
+  <button class="ib" id="closep" style="float:right" aria-label="Close step list">Close</button>
+  <h3>Topic overview</h3>
+  <p class="n">A decoder-only transformer, the kind that writes text one token at a time. The 2017 original also had an encoder half; we skip it. All numbers here are small made-up toys, not a real model.</p>
+  <ol id="plist"></ol>
+</aside>
+<script>
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+const $=s=>document.querySelector(s);
+function el(tag,attrs,parent,text){
+  const e=document.createElementNS(NS,tag);
+  if(attrs)for(const k in attrs)e.setAttribute(k,attrs[k]);
+  if(text!=null)e.textContent=text;
+  if(parent)parent.appendChild(e);
+  return e;
+}
+function T(p,x,y,s,cls,size,anchor,extra){
+  const at=Object.assign({x,y,"font-size":size||15,"text-anchor":anchor||"middle","font-weight":600},extra||{});
+  if(cls!=="")at.class=cls||"ink";
+  return el("text",at,p,s);
+}
+function btn(p,x,y,w,h,label,cb,opts){
+  opts=opts||{};
+  const g=el("g",{class:"btn"+(opts.sel?" sel":""),tabindex:0,role:"button","aria-label":opts.aria||label},p);
+  el("rect",{class:"bg",x,y,width:w,height:h,rx:h/2>14?14:h/2,fill:"var(--card)",stroke:"var(--line)","stroke-width":1.5},g);
+  T(g,x+w/2,y+h/2+5,label,"ink",opts.size||15);
+  g.addEventListener("click",cb);
+  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();cb();}});
+  return g;
+}
+function svgPt(e){
+  const s=$("#svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  return pt.matrixTransform(s.getScreenCTM().inverse());
+}
+function drag(node,onmove){
+  node.addEventListener("pointerdown",e=>{
+    e.preventDefault();node.setPointerCapture(e.pointerId);
+    const mv=ev=>onmove(svgPt(ev));
+    const up=()=>{node.removeEventListener("pointermove",mv);node.removeEventListener("pointerup",up);node.removeEventListener("pointercancel",up)};
+    node.addEventListener("pointermove",mv);node.addEventListener("pointerup",up);node.addEventListener("pointercancel",up);
+    mv(e);
+  });
+}
+function slider(p,x,y,w,min,max,val,label,cb){
+  // accessible SVG slider: track + thumb, keyboard arrows, pointer drag
+  const g=el("g",{tabindex:0,role:"slider","aria-label":label,"aria-valuemin":min,"aria-valuemax":max,"aria-valuenow":val,class:"btn"},p);
+  el("rect",{x:x-10,y:y-22,width:w+20,height:44,fill:"transparent"},g);
+  el("rect",{x,y:y-3,width:w,height:6,rx:3,class:"soft",stroke:"var(--line)"},g);
+  const fill=el("rect",{x,y:y-3,height:6,rx:3,fill:"var(--acc)"},g);
+  const th=el("circle",{cy:y,r:13,fill:"var(--card)",stroke:"var(--acc)","stroke-width":3},g);
+  let v=val;
+  function set(nv){v=Math.max(min,Math.min(max,nv));const cx=x+(v-min)/(max-min)*w;th.setAttribute("cx",cx);fill.setAttribute("width",cx-x);g.setAttribute("aria-valuenow",v.toFixed(2));cb(v);}
+  drag(g,pt=>set(min+(pt.x-x)/w*(max-min)));
+  g.addEventListener("keydown",e=>{const st=(max-min)/20;
+    if(e.key==="ArrowLeft"||e.key==="ArrowDown"){e.preventDefault();e.stopPropagation();set(v-st)}
+    if(e.key==="ArrowRight"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();set(v+st)}});
+  set(val);
+  return g;
+}
+const softmax=a=>{const m=Math.max(...a),e=a.map(v=>Math.exp(v-m)),s=e.reduce((x,y)=>x+y,0);return e.map(v=>v/s)};
+const hue=i=>`hsl(${(i*47+10)%360} 58% 52%)`;
+
+/* ---------- shared sentence for attention steps ---------- */
+const SENT=["The","cat","drank","the","milk","because","it","was","thirsty"];
+
+/* ---------- steps ---------- */
+const STEPS=[];
+
+/* 1 tokens */
+STEPS.push({
+ title:"Why can't a computer just read text?",short:"Tokens",
+ cap:"It only handles numbers. So text is cut into small pieces called tokens, and each token gets a number, its ID.",
+ tryit:"Tap a text. Splits and IDs here are made up; real tokenizers differ and often cut words into sub-pieces.",
+ build(g){
+  const ex=[
+   {txt:"The cat sat.",tok:["The"," cat"," sat","."],ids:[7,52,19,3]},
+   {txt:"unhappiness",tok:["un","happi","ness"],ids:[88,41,26]},
+   {txt:"transformer",tok:["trans","former"],ids:[63,34]}
+  ];
+  let cur=0;const dyn=el("g",{},g);
+  const bx=[14,140,256],bw=[120,108,90];
+  ex.forEach((e,i)=>{const b=btn(g,bx[i],14,bw[i],40,e.txt,()=>{cur=i;draw();sync()},{sel:i===0,size:14,aria:"Example text "+e.txt});b.dataset.i=i;});
+  const bs=[...g.querySelectorAll(".btn")];
+  function sync(){bs.forEach((b,i)=>b.classList.toggle("sel",i===cur));}
+  function draw(){
+    dyn.replaceChildren();const e=ex[cur];
+    T(dyn,180,100,"text","mut",14);
+    const raw=el("g",{class:"pop"},dyn);
+    el("rect",{x:40,y:112,width:280,height:50,rx:12,class:"card"},raw);
+    T(raw,180,144,'"'+e.txt+'"',"ink",22);
+    T(dyn,180,200,"cut into tokens","mut",14);
+    const n=e.tok.length,gap=8;
+    const ws=e.tok.map(t=>Math.max(46,t.length*13+26));
+    const tot=ws.reduce((a,b)=>a+b,0)+gap*(n-1);let x=180-tot/2;
+    e.tok.forEach((t,i)=>{
+      const c=el("g",{class:"pop",style:`--d:${.15+i*.12}s`},dyn);
+      el("rect",{x,y:212,width:ws[i],height:46,rx:10,class:"card",stroke:"var(--acc)","stroke-width":2},c);
+      T(c,x+ws[i]/2,242,t.replace(/ /g,"\u00b7"),"ink",20);
+      el("path",{d:`M${x+ws[i]/2} 262 v28`,class:"ln",stroke:"var(--mut)"},c);
+      const id=el("g",{class:"pop",style:`--d:${.5+i*.12}s`},dyn);
+      el("rect",{x:x+ws[i]/2-24,y:292,width:48,height:38,rx:10,fill:"var(--acc)"},id);
+      T(id,x+ws[i]/2,318,String(e.ids[i]),"",20,"middle",{fill:"var(--on-acc)"});
+      x+=ws[i]+gap;
+    });
+    T(dyn,180,362,"example IDs, one per token","mut",14);
+    T(dyn,180,384,"\u00b7 marks a leading space","mut",13);
+  }
+  draw();
+ }
+});
+
+/* 2 embeddings */
+STEPS.push({
+ title:"How can a number carry meaning?",short:"Embeddings",
+ cap:"An ID is only a label. So each token becomes a vector: a list of numbers, a point on a map.",
+ tryit:"Drag a word. Words used alike sit close. Real vectors have hundreds of numbers; we draw two.",
+ build(g){
+  el("rect",{x:10,y:10,width:340,height:330,rx:16,class:"card"},g);
+  const pts=[["cat",90,100,"var(--red)"],["dog",140,70,"var(--red)"],["kitten",70,170,"var(--red)"],["car",250,250,"var(--blu)"],["bus",290,200,"var(--blu)"],["truck",210,300,"var(--blu)"]];
+  const lines=el("g",{},g);const nl=el("line",{stroke:"var(--acc)","stroke-width":3,"stroke-dasharray":"6 5"},lines);
+  const nodes=pts.map(p=>{
+    const gg=el("g",{class:"btn",tabindex:0,role:"button","aria-label":"Drag "+p[0]},g);
+    el("circle",{r:26,fill:"transparent"},gg);
+    el("circle",{r:9,fill:p[3]},gg);
+    const t=T(gg,0,-16,p[0],"ink",16);
+    gg.__p={x:p[1],y:p[2],name:p[0]};return gg;
+  });
+  const info=T(g,180,366,"","ink",16);
+  
+  function upd(){
+    nodes.forEach(n=>n.setAttribute("transform",`translate(${n.__p.x} ${n.__p.y})`));
+    let best=null;
+    for(const a of nodes)for(const b of nodes){if(a===b)continue;const d=Math.hypot(a.__p.x-b.__p.x,a.__p.y-b.__p.y);if(!best||d<best.d)best={a,b,d}}
+    nl.setAttribute("x1",best.a.__p.x);nl.setAttribute("y1",best.a.__p.y);nl.setAttribute("x2",best.b.__p.x);nl.setAttribute("y2",best.b.__p.y);
+    info.textContent="closest pair: "+best.a.__p.name+" and "+best.b.__p.name;
+  }
+  nodes.forEach(n=>{
+    drag(n,pt=>{n.__p.x=Math.max(24,Math.min(336,pt.x));n.__p.y=Math.max(34,Math.min(326,pt.y));upd()});
+    n.addEventListener("keydown",e=>{const s=12,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];
+      if(m){e.preventDefault();e.stopPropagation();n.__p.x=Math.max(24,Math.min(336,n.__p.x+m[0]));n.__p.y=Math.max(34,Math.min(326,n.__p.y+m[1]));upd()}});
+  });
+  upd();
+ }
+});
+
+/* 3 position */
+STEPS.push({
+ title:"How does it know the order?",short:"Position",
+ cap:"The model reads all tokens at once, so word order is lost. So we add slot numbers (1, 2, 3) to each vector.",
+ tryit:"Swap the words, then switch tags on. Other models use other tricks, such as rotation.",
+ build(g){
+  let swapped=false,tags=false;const dyn=el("g",{},g);
+  btn(g,14,12,160,44,"Swap first and last",()=>{swapped=!swapped;draw()},{size:15});
+  const tb=btn(g,186,12,160,44,"Position tags: off",()=>{tags=!tags;tb.querySelector("text").textContent="Position tags: "+(tags?"on":"off");tb.classList.toggle("sel",tags);draw()},{size:15});
+  function draw(){
+    dyn.replaceChildren();
+    const ws=swapped?["man","bites","dog"]:["dog","bites","man"];
+    T(dyn,180,92,"what the model is given","mut",14);
+    ws.forEach((w,i)=>{
+      const x=24+i*108,c=el("g",{class:"pop",style:`--d:${i*.08}s`},dyn);
+      el("rect",{x,y:104,width:96,height:48,rx:12,class:"card"},c);
+      T(c,x+48,136,w,"ink",20);
+      if(tags){
+        el("path",{d:`M${x+48} 154 v22`,class:"ln",stroke:"var(--acc)","stroke-width":2.5},c);
+        const tg=el("g",{class:"pop",style:`--d:${.2+i*.1}s`},dyn);
+        el("rect",{x:x+6,y:178,width:84,height:46,rx:12,fill:"var(--acc)"},tg);
+        T(tg,x+48,196,"slot "+(i+1),"",14,"middle",{fill:"var(--on-acc)"});
+        for(let k=0;k<4;k++){const r=3+4.5*Math.abs(Math.sin((i+1)*(k+1)*.9));el("circle",{cx:x+16+k*21,cy:212,r:r*.9+1,fill:"var(--on-acc)"},tg)}
+      }
+    });
+    T(dyn,180,262,"what attention can tell apart","mut",14);
+    if(!tags){
+      const c=el("g",{class:"pop"},dyn);
+      el("rect",{x:34,y:274,width:292,height:62,rx:16,class:"card",stroke:"var(--red)","stroke-width":2,"stroke-dasharray":"7 5"},c);
+      T(c,180,300,"a bag of three words","ink",18);
+      T(c,180,324,"same bag in both orders","rd",15);
+    }else{
+      const c=el("g",{class:"pop"},dyn);
+      el("rect",{x:34,y:274,width:292,height:62,rx:16,class:"card",stroke:"var(--grn)","stroke-width":2},c);
+      T(c,180,300,swapped?"man (1), bites (2), dog (3)":"dog (1), bites (2), man (3)","ink",17);
+      T(c,180,324,"now the two orders differ","gn",15);
+    }
+    T(dyn,180,372,swapped?"man bites dog":"dog bites man","mut",16);
+  }
+  draw();
+ }
+});
+
+/* shared attention geometry for steps 4 and 6 */
+function wordColumn(g,words,x0,y0,dy,w,hl){
+  return words.map((wd,i)=>{
+    const c=el("g",{},g);
+    el("rect",{x:x0,y:y0+i*dy,width:w,height:dy-6,rx:9,class:"card"},c);
+    T(c,x0+w/2,y0+i*dy+(dy-6)/2+5,wd,"ink",15);
+    return c;
+  });
+}
+function arc(g,xs,ya,yb,k,color,wd,op){
+  const d=Math.abs(yb-ya);
+  return el("path",{d:`M${xs} ${ya} C ${xs+k*d*.6+10} ${ya}, ${xs+k*d*.6+10} ${yb}, ${xs} ${yb}`,fill:"none",stroke:color,"stroke-width":wd,"stroke-linecap":"round",opacity:op},g);
+}
+
+/* 4 attention */
+STEPS.push({
+ title:"How do words share context?",short:"Attention",
+ cap:"Each word gives earlier words, and itself, a weight (a share of attention), then blends them.",
+ tryit:"Tap a word. Weights add to 100%. A text generator only looks left. Scores are made up.",
+ build(g){
+  const bonus={"6,1":3.4,"6,4":1.5,"8,1":2.2,"8,6":1.6,"4,3":1.4,"4,2":1.3,"1,0":1.3,"2,1":1.9,"5,2":1.0,"7,6":1.6,"3,2":.8};
+  let q=6;const dy=31,y0=8;
+  const lay=el("g",{},g),dyn=el("g",{},g);
+  const cols=wordColumn(lay,SENT,10,y0,dy,106);
+  cols.forEach((c,i)=>{c.classList.add("btn");c.setAttribute("tabindex",0);c.setAttribute("role","button");c.setAttribute("aria-label","Attention for the word "+SENT[i]);
+    c.addEventListener("click",()=>{q=i;draw()});
+    c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();q=i;draw()}});});
+  function weights(){
+    const sc=[];for(let j=0;j<=q;j++)sc.push(-.5*(q-j)+(bonus[q+","+j]||0)+(j===q?.6:0));
+    return softmax(sc);
+  }
+  function draw(){
+    dyn.replaceChildren();const w=weights();
+    cols.forEach((c,i)=>{const r=c.querySelector("rect");r.setAttribute("fill",i===q?"var(--acc)":"var(--card)");r.setAttribute("stroke",i===q?"var(--acc)":"var(--line)");
+      const t=c.querySelector("text");t.setAttribute("fill",i===q?"var(--on-acc)":"var(--ink)");if(i>q){t.setAttribute("fill","var(--mut)");r.setAttribute("stroke-dasharray","4 3")}else r.removeAttribute("stroke-dasharray");});
+    const ym=i=>y0+i*dy+(dy-6)/2;
+    w.forEach((v,j)=>{
+      if(j!==q)arc(dyn,118,ym(q),ym(j),.5,hue(j),Math.max(1.5,v*16),.9);
+      const bw=Math.max(2,v*130);
+      el("rect",{x:232,y:ym(j)-9,width:bw,height:18,rx:5,fill:hue(j)},dyn);
+      T(dyn,232+bw+6,ym(j)+5,Math.round(v*100)+"%","ink",14,"start");
+    });
+    for(let j=q+1;j<SENT.length;j++)T(dyn,236,ym(j)+5,"0% (masked)","mut",13,"start");
+    T(dyn,180,y0+9*dy+22,"new \""+SENT[q]+"\" = blend:","ink",15);
+    let x=10;w.forEach((v,j)=>{const bw=v*340;el("rect",{x,y:y0+9*dy+32,width:Math.max(bw,.5),height:20,fill:hue(j)},dyn);x+=bw});
+    el("rect",{x:10,y:y0+9*dy+32,width:340,height:20,rx:4,fill:"none",stroke:"var(--line)","stroke-width":1.5},dyn);
+  }
+  draw();
+ }
+});
+
+/* 5 q k v */
+STEPS.push({
+ title:"Who decides the weights?",short:"Query, key, value",
+ cap:"Each word makes a query (what I look for), a key (what I offer) and a value (what I hand over).",
+ tryit:"Drag the query. Matching keys score high; softmax turns scores into shares. The future word is masked: 0%.",
+ build(g){
+  const cx=180,cy=140,R=120;
+  el("circle",{cx,cy,r:R,class:"card"},g);
+  el("path",{d:`M${cx-R} ${cy}H${cx+R}M${cx} ${cy-R}V${cy+R}`,class:"ln"},g);
+  const keys=[{n:"cat",v:[95,-55],c:hue(1)},{n:"milk",v:[-85,-70],c:hue(4)},{n:"drank",v:[-30,100],c:hue(2)}];
+  keys.forEach((k,i)=>{
+    el("path",{d:`M${cx} ${cy}L${cx+k.v[0]} ${cy+k.v[1]}`,stroke:k.c,"stroke-width":4,fill:"none","stroke-linecap":"round"},g);
+    el("circle",{cx:cx+k.v[0],cy:cy+k.v[1],r:6,fill:k.c},g);
+    T(g,cx+k.v[0]+(k.v[0]>0?10:-10),cy+k.v[1]+(k.v[1]>0?22:-10),k.n+" key","ink",14,k.v[0]>0?"start":"end");
+  });
+  T(g,cx,cy-R-8,"keys of earlier words","mut",13);
+  const qline=el("path",{stroke:"var(--acc)","stroke-width":3,fill:"none","stroke-dasharray":"2 6","stroke-linecap":"round"},g);
+  const qd=el("g",{class:"btn",tabindex:0,role:"slider","aria-label":"Query of the word it. Arrow keys move it."},g);
+  el("circle",{r:28,fill:"transparent"},qd);el("circle",{r:13,fill:"var(--acc)",stroke:"var(--card)","stroke-width":3},qd);
+  T(qd,0,34,"query of \"it\"","ink",14);
+  let q=[40,-5];
+  const out=el("g",{},g);
+  function upd(){
+    qd.setAttribute("transform",`translate(${cx+q[0]} ${cy+q[1]})`);
+    qline.setAttribute("d",`M${cx} ${cy}L${cx+q[0]} ${cy+q[1]}`);
+    const sc=keys.map(k=>(q[0]*k.v[0]+q[1]*k.v[1])/(100*100)*3.2);
+    const w=softmax(sc);
+    out.replaceChildren();
+    const y=292;
+    keys.forEach((k,i)=>{
+      const yy=y+i*0;
+      const x=14+i*112;
+      el("rect",{x,y:y,width:104,height:42,rx:10,class:"card"},out);
+      el("rect",{x:x+6,y:y+27,width:Math.max(2,w[i]*92),height:8,rx:4,fill:k.c},out);
+      T(out,x+6,y+19,k.n,"ink",14,"start");T(out,x+98,y+19,Math.round(w[i]*100)+"%","ink",14,"end");
+    });
+    el("rect",{x:14,y:y+50,width:332,height:34,rx:10,class:"soft"},out);
+    T(out,180,y+72,"was (future word, masked): 0%","mut",14);
+    T(out,180,y-10,"score: q\u00b7k / scale  \u2192  softmax  \u2192  share","mut",13);
+    q.__w=w;
+  }
+  drag(qd,pt=>{let x=pt.x-cx,y=pt.y-cy;const m=Math.hypot(x,y);if(m>R-6){x*=(R-6)/m;y*=(R-6)/m}q=[x,y];upd()});
+  qd.addEventListener("keydown",e=>{const s=10,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){e.preventDefault();e.stopPropagation();q=[Math.max(-R+6,Math.min(R-6,q[0]+m[0])),Math.max(-R+6,Math.min(R-6,q[1]+m[1]))];upd()}});
+  upd();
+ }
+});
+
+/* 6 multi head */
+STEPS.push({
+ title:"Why more than one way of looking?",short:"Multi-head",
+ cap:"One set of weights follows one kind of link. So several heads run side by side, then their results are joined.",
+ tryit:"Pick a head. These are example patterns; real heads learn their own, not clean grammar rules.",
+ build(g){
+  const W=["The","cat","drank","the","milk"];
+  const heads=[
+   {n:"Head A",d:"one word back",c:"var(--red)",m:[0,0,1,2,3]},
+   {n:"Head B",d:"verb or subject",c:"var(--blu)",m:[0,1,1,2,2]},
+   {n:"Head C",d:"same word before",c:"var(--grn)",m:[0,1,2,0,3]}
+  ];
+  let sel=0;const dy=44,y0=84;
+  const dyn=el("g",{},g);
+  const bt=[];
+  heads.forEach((h,i)=>bt.push(btn(g,10+i*84,12,78,44,h.n,()=>{sel=i;draw()},{size:14,sel:i===0})));
+  const all=btn(g,262,12,88,44,"All three",()=>{sel=3;draw()},{size:14});
+  bt.push(all);
+  function draw(){
+    bt.forEach((b,i)=>b.classList.toggle("sel",i===sel));
+    dyn.replaceChildren();
+    T(dyn,10,76,sel<3?heads[sel].d:"all heads","mut",14,"start");
+    const ym=i=>y0+i*dy+17;
+    W.forEach((w,i)=>{
+      const c=el("g",{},dyn);el("rect",{x:10,y:y0+i*dy,width:100,height:36,rx:9,class:"card"},c);T(c,60,ym(i)+5,w,"ink",16);
+    });
+    const hs=sel<3?[heads[sel]]:heads;
+    hs.forEach(h=>h.m.forEach((j,i)=>{if(j!==i)arc(dyn,114,ym(i),ym(j),.7,h.c,sel<3?6:4,.9);else el("circle",{cx:118,cy:ym(i),r:5,fill:h.c},dyn)}));
+    T(dyn,262,76,"each head's output","mut",14);
+    W.forEach((w,i)=>{
+      heads.forEach((h,k)=>{
+        const on=sel===3||sel===k;
+        el("rect",{x:176+k*44,y:y0+i*dy+4,width:38,height:28,rx:7,fill:h.c,opacity:on?1:.22},dyn);
+      });
+    });
+    T(dyn,180,y0+5*dy+20,"joined side by side, then mixed","ink",15);
+    heads.forEach((h,k)=>el("rect",{x:60+k*80,y:y0+5*dy+30,width:80,height:20,fill:h.c,opacity:(sel===3||sel===k)?1:.22},dyn));
+    el("rect",{x:60,y:y0+5*dy+30,width:240,height:20,rx:4,fill:"none",stroke:"var(--line)","stroke-width":1.5},dyn);
+  }
+  draw();
+ }
+});
+
+/* 7 feed forward */
+STEPS.push({
+ title:"What happens after the mixing?",short:"Feed-forward",
+ cap:"Mixing is not enough. So each vector alone goes through a small network of threshold detectors.",
+ tryit:"Drag the slider: only \"cat\" changes. Same network at every position; each layer has its own numbers.",
+ build(g){
+  const tokens=["cat","milk","thirsty"];let vals=[.6,-.4,1.2];
+  const W=[1.3,-1.1,.8,1.6,-.7,.5],B=[-.2,.3,-.5,-.9,.1,-.1],O=[1,.6,-.8,1.2,.7,-.5];
+  const dyn=el("g",{},g);
+  const fl=el("g",{},g);
+  function draw(){
+    dyn.replaceChildren();
+    tokens.forEach((t,ti)=>{
+      const x=12+ti*114,w=104;
+      el("rect",{x,y:10,width:w,height:300,rx:14,class:"card",stroke:ti===0?"var(--acc)":"var(--line)","stroke-width":ti===0?2.5:1.5},dyn);
+      T(dyn,x+w/2,34,t,"ink",17);
+      T(dyn,x+w/2,58,"in: "+vals[ti].toFixed(1),"mut",14);
+      const h=W.map((wt,k)=>Math.max(0,wt*vals[ti]+B[k]));
+      h.forEach((v,k)=>{
+        const bh=Math.min(130,v*80),by=210-bh;
+        el("rect",{x:x+10+k*14,y:by,width:10,height:Math.max(bh,2),rx:3,fill:v>0?"var(--grn)":"var(--line)"},dyn);
+      });
+      el("path",{d:`M${x+8} 212h${w-16}`,class:"ln"},dyn);
+      T(dyn,x+w/2,232,"detectors","mut",13);
+      const out=h.reduce((a,v,k)=>a+v*O[k],0);
+      el("rect",{x:x+10,y:250,width:w-20,height:44,rx:10,class:"soft"},dyn);
+      T(dyn,x+w/2,268,"out","mut",13);
+      T(dyn,x+w/2,286,out.toFixed(2),"ink",17);
+    });
+  }
+  draw();
+  T(g,180,338,"slider: \"cat\" input value","mut",14);
+  slider(g,40,368,280,-2,2,.6,"Input value for cat",v=>{vals[0]=v;draw()});
+ }
+});
+
+/* 8 residual + norm */
+STEPS.push({
+ title:"How do many blocks stay stable?",short:"Residual + norm",
+ cap:"A block adds an update to a word's vector instead of replacing it. That running vector is the residual stream.",
+ tryit:"Layer norm rescales a copy first (pre-norm). Attention plus feed-forward make one layer. Drag to scale.",
+ build(g){
+  const x=[1.2,-.4,.8,2.0,-1.0];
+  const norm=a=>{const m=a.reduce((p,c)=>p+c,0)/a.length,s=Math.sqrt(a.reduce((p,c)=>p+(c-m)**2,0)/a.length+1e-5);return a.map(v=>(v-m)/s)};
+  const dA=[.5,.9,-.6,-1.2,.3],dF=[-.6,.4,1.1,.5,-.8];
+  const dyn=el("g",{},g);
+  function draw(s){
+    dyn.replaceChildren();
+    const A=dA.map(v=>v*s),F=dF.map(v=>v*s),a1=x.map((v,i)=>v+A[i]),out=a1.map((v,i)=>v+F[i]);
+    const rows=[["stream in",x,"var(--ink)"],["blocks read a normalized copy",norm(x),"var(--mut)"],["+ attention update",A,"var(--blu)"],["+ feed-forward update",F,"var(--grn)"],["stream out",out,"var(--ink)"]];
+    rows.forEach((r,k)=>{
+      const y=4+k*66;
+      T(dyn,10,y+16,r[0],"ink",15,"start");
+      const base=y+42;
+      el("path",{d:`M12 ${base}H348`,class:"ln"},dyn);
+      r[1].forEach((v,i)=>{const bx=40+i*62,bh=Math.min(18,Math.abs(v)*8);
+        el("rect",{x:bx,y:v>=0?base-bh:base,width:40,height:Math.max(bh,1.5),rx:3,fill:r[2]},dyn);
+      });
+    });
+  }
+  window.__draw8=draw;
+  draw(1);
+  T(g,180,355,"update strength","mut",14);
+  slider(g,40,380,280,0,1.5,1,"Update strength",v=>draw(v));
+ }
+});
+
+/* 9 stack and output */
+STEPS.push({
+ title:"How does it end up with a word?",short:"Stack and output",
+ cap:"Real models stack dozens of layers. The last vector becomes a score (logit) per token; softmax makes probabilities.",
+ tryit:"Pick one, append, repeat, one token at a time. The KV cache (saved keys, values) skips recomputing; memory still grows.",
+ build(g){
+  const names=["mat","floor","sofa","moon"],logit=[3.1,2.4,1.7,-.8];
+  let temp=1,chosen=null,ctx="The cat sat on the";
+  const dyn=el("g",{},g);
+  // tower
+  for(let i=0;i<3;i++){
+    const y=14+i*50,c=el("g",{class:"pop",style:`--d:${i*.1}s`},g);
+    el("rect",{x:14,y,width:200,height:40,rx:10,class:"card"},c);
+    el("rect",{x:20,y:y+6,width:76,height:28,rx:7,fill:"var(--blu)"},c);
+    el("rect",{x:100,y:y+6,width:108,height:28,rx:7,fill:"var(--grn)"},c);
+    T(c,58,y+25,"attention","",13,"middle",{fill:"var(--on-acc)"});
+    T(c,154,y+25,"feed-forward","",13,"middle",{fill:"var(--on-acc)"});
+  }
+  T(g,114,176,"... dozens more","mut",14);
+  el("rect",{x:14,y:186,width:200,height:30,rx:10,class:"soft",stroke:"var(--line)"},g);
+  T(g,114,206,"final norm","ink",14);
+  function draw(){
+    dyn.replaceChildren();
+    const p=softmax(logit.map(l=>l/temp));
+    T(dyn,12,250,ctx+(chosen!=null?" "+names[chosen]:" ___"),"ink",17,"start");
+    T(dyn,12,275,"token","mut",13,"start");T(dyn,112,275,"logit","mut",13,"start");T(dyn,170,275,"probability","mut",13,"start");
+    names.forEach((n,i)=>{
+      const y=283+i*28;
+      if(chosen===i)el("rect",{x:8,y:y-2,width:344,height:26,rx:8,class:"soft",stroke:"var(--acc)","stroke-width":2},dyn);
+      T(dyn,14,y+17,n,"ink",15,"start");T(dyn,112,y+17,logit[i].toFixed(1),"ink",15,"start");
+      el("rect",{x:170,y:y+4,width:Math.max(2,p[i]*130),height:14,rx:4,fill:"var(--acc)"},dyn);
+      T(dyn,170+Math.max(2,p[i]*130)+6,y+17,Math.round(p[i]*100)+"%","ink",14,"start");
+    });
+  }
+  const pick=btn(g,236,14,114,44,"Pick a token",()=>{const p=softmax(logit.map(l=>l/temp));let r=Math.random(),k=0;for(;k<p.length-1&&r>p[k];k++)r-=p[k];chosen=k;draw()},{size:14});
+  btn(g,236,64,114,44,"Reset",()=>{chosen=null;draw()},{size:14});
+  T(g,293,134,"temperature","mut",14);
+  const tl=T(g,293,204,"1.0","ink",16);
+  // vertical-ish: use slider under
+  draw();
+  slider(g,246,164,94,.3,2,1,"Temperature",v=>{temp=v;tl.textContent=v.toFixed(1);chosen=null;draw()});
+ }
+});
+
+/* 10 summary */
+STEPS.push({
+ title:"Check yourself",short:"Self-check",
+ cap:"Each right answer lights one stage of the pipeline.",
+ tryit:"",
+ build(g,ex){
+  const stages=["tokens","vectors","order","attention","heads","feed-forward","add + norm","stack","next token"];
+  const qs=[
+   {q:"Why add position tags?",o:["Attention alone ignores word order","Words are too long","To save memory"],a:0,lit:[2],f:"Right: without tags, reordered words look the same."},
+   {q:"What sets how much \"it\" listens to \"cat\"?",o:["Its query matching cat's key","How alphabetical they are","Nothing, it is random"],a:0,lit:[3],f:"Right: query and key score, then softmax."},
+   {q:"What does the feed-forward layer do?",o:["Mixes words together","Transforms each position's vector alone","Cuts text into tokens"],a:1,lit:[5],f:"Right: attention mixes, this layer works per position."},
+   {q:"What does a residual connection do?",o:["Replaces the vector each time","Adds each block's update to the stream","Deletes old words"],a:1,lit:[6],f:"Right: blocks add updates; norm keeps sizes steady."},
+   {q:"Why is writing text one token at a time?",o:["Each new token depends on the ones before it","Training changes the weights as it writes","The model only has one head"],a:0,lit:[],f:"Right: training can run all positions at once, writing cannot."},
+   {q:"What does the KV cache save?",o:["Earlier queries","Recomputing earlier keys and values, at a memory cost","The model's weights"],a:1,lit:[],f:"Right: it saves work but memory and cost still grow with length."},
+   {q:"What comes out at the top?",o:["A score per token, then probabilities","The final answer, always true","A new set of weights"],a:0,lit:[7,8],f:"Right: logits, softmax, pick, append, repeat."}
+  ];
+  const lit=new Set([0,1,4]);
+  const dyn=el("g",{},g);
+  function stagesDraw(){
+    dyn.replaceChildren();
+    stages.forEach((s,i)=>{
+      const col=i%3,row=Math.floor(i/3),x=14+col*114,y=10+row*58,on=lit.has(i);
+      const c=el("g",{class:"pop",style:`--d:${i*.05}s`},dyn);
+      el("rect",{x,y,width:104,height:48,rx:12,fill:on?"var(--acc)":"var(--card)",stroke:on?"var(--acc)":"var(--line)","stroke-width":1.5},c);
+      T(c,x+52,y+29,s,"",s.length>10?13.5:15,"middle",{fill:on?"var(--on-acc)":"var(--ink)"});
+    });
+    T(dyn,180,196,lit.size+" of 9 stages lit","mut",14);
+  }
+  stagesDraw();
+  let qi=0,score=0;
+  function showQ(){
+    ex.replaceChildren();
+    const box=document.createElement("div");box.className="quiz";ex.appendChild(box);
+    if(qi>=qs.length){
+      const d=document.createElement("div");d.className="q";d.textContent="Done: "+score+" of "+qs.length+" first tries right.";box.appendChild(d);
+      const f=document.createElement("div");f.className="fb";f.textContent="A transformer layer is attention plus feed-forward, each adding to a steady stream. Stack them, score every token, pick one, repeat.";box.appendChild(f);
+      const b=document.createElement("button");b.textContent="Try again";b.onclick=()=>{qi=0;score=0;[2,3,5,6,7,8].forEach(k=>lit.delete(k));stagesDraw();showQ()};box.appendChild(b);return;
+    }
+    const Q=qs[qi];let tried=false;
+    const h=document.createElement("div");h.className="q";h.textContent=(qi+1)+"/"+qs.length+"  "+Q.q;box.appendChild(h);
+    const fb=document.createElement("div");fb.className="fb";
+    Q.o.forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;
+      b.onclick=()=>{
+        if(i===Q.a){b.className="ok";if(!tried)score++;Q.lit.forEach(k=>lit.add(k));stagesDraw();fb.textContent=Q.f;
+          box.querySelectorAll("button").forEach(x=>x.disabled=true);
+          const n=document.createElement("button");n.textContent=qi<qs.length-1?"Next question":"See result";n.onclick=()=>{qi++;showQ()};box.appendChild(n);n.focus();
+        }else{tried=true;b.className="no";fb.textContent="Not quite. Try another.";}
+      };box.appendChild(b);});
+    box.appendChild(fb);
+  }
+  showQ();
+ }
+});
+
+/* ---------- player ---------- */
+let cur=-1,busy=false;
+const extra=$("#extra");
+const dots=$("#dots"),plist=$("#plist");
+STEPS.forEach((s,i)=>{
+  const b=document.createElement("button");b.setAttribute("aria-label","Step "+(i+1)+": "+s.short);b.innerHTML="<i></i>";b.onclick=()=>go(i);dots.appendChild(b);
+  const li=document.createElement("li");li.innerHTML='<button><b>'+(i+1)+'</b><span>'+s.short+'</span></button>';li.firstChild.onclick=()=>{go(i);closeP()};plist.appendChild(li);
+});
+function go(n){
+  n=Math.max(0,Math.min(STEPS.length-1,n));
+  if(n===cur)return;
+  const dir=n>cur?1:-1;
+  cur=n;
+  const s=STEPS[n];
+  const old=$("#svg #scene");
+  if(old){old.removeAttribute("id");old.style.setProperty("--dxo",(-dir*14)+"px");old.classList.remove("in");old.classList.add("out");setTimeout(()=>old.remove(),340)}
+  const ng=el("g",{class:"scene",id:"scene"},$("#svg"));ng.style.setProperty("--dx",(dir*14)+"px");
+  extra.replaceChildren();
+  s.build(ng,extra);
+  // Fit the viewBox to what this step actually drew: the visual fills the
+  // stage instead of floating in a fixed 360x400 frame.
+  try{
+    const bb=ng.getBBox();
+    const svgEl=$("#svg");
+    if(bb.width>10&&bb.height>10){const m=12;svgEl.setAttribute("viewBox",(bb.x-m)+" "+(bb.y-m)+" "+(bb.width+2*m)+" "+(bb.height+2*m))}
+    else svgEl.setAttribute("viewBox","0 0 360 400");
+  }catch(e){}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>ng.classList.add("in")));
+  $("#ct").textContent=s.title;$("#cp").textContent=s.cap;$("#cy").textContent=s.tryit;$("#cy").style.display=s.tryit?"":"none";
+  $("#sub").textContent="Step "+(n+1)+" of "+STEPS.length;
+  const pr=$("#progress");pr.setAttribute("aria-valuenow",n+1);pr.firstElementChild.style.width=((n+1)/STEPS.length*100)+"%";
+  [...dots.children].forEach((d,i)=>{d.classList.toggle("done",i<n);if(i===n)d.setAttribute("aria-current","step");else d.removeAttribute("aria-current")});
+  [...plist.querySelectorAll("button")].forEach((d,i)=>{if(i===n)d.setAttribute("aria-current","step");else d.removeAttribute("aria-current")});
+  $("#prev").disabled=n===0;$("#next").disabled=n===STEPS.length-1;
+  $("#svgt").textContent=s.title;
+  if(location.hash!=="#"+(n+1))history.replaceState(null,"","#"+(n+1));
+}
+$("#prev").onclick=()=>go(cur-1);$("#next").onclick=()=>go(cur+1);
+function openP(){$("#panel").classList.add("open");$("#openp").setAttribute("aria-expanded","true");$("#closep").focus()}
+function closeP(){$("#panel").classList.remove("open");$("#openp").setAttribute("aria-expanded","false")}
+$("#openp").onclick=openP;$("#closep").onclick=closeP;
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){closeP();return}
+  const tg=e.target;
+  if(e.key==="ArrowRight"&&!(tg.getAttribute&&tg.getAttribute("role")==="slider")){go(cur+1)}
+  else if(e.key==="ArrowLeft"&&!(tg.getAttribute&&tg.getAttribute("role")==="slider")){go(cur-1)}
+  else if(e.key===" "&&(tg===document.body||tg.id==="next"||tg.id==="prev")){e.preventDefault();go(cur+1)}
+  else if(e.key==="Enter"&&tg===document.body){go(cur+1)}
+});
+function setTheme(t){document.documentElement.dataset.theme=t;$("#theme").textContent=t==="dark"?"Light":"Dark";try{localStorage.setItem("tf-theme",t)}catch(e){}}
+$("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+let st=null;try{st=localStorage.getItem("tf-theme")}catch(e){}
+setTheme(st||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+const h=parseInt((location.hash||"").slice(1),10);
+go(h>=1&&h<=10?h-1:0);
+</script>
+</body>
+</html>
+

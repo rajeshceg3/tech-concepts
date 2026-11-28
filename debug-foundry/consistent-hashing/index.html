@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Consistent hashing · Debug Foundry</title>
+<meta name="description" content="Watch a cache server die and a naive mod-N hash remap almost every key. Then the same death on a hash ring move only one slice. A small interactive simulation.">
+<meta property="og:title" content="Consistent hashing · Debug Foundry">
+<meta property="og:description" content="Add servers without moving everything. Watch mod-N hashing scatter every key when the fleet changes, and a hash ring move only one slice.">
+<meta property="og:image" content="/og/consistent-hashing.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/consistent-hashing.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>.stage .meter{display:none}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Servers come and go. Your keys shouldn't have to <em>move.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+      <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+      <img class="poster" src="/og/consistent-hashing.png" alt="Finished state of the consistent hashing simulation: a ring on a warm tray with three server nodes and colored keys around it, each key owned by its next clockwise server" data-hidden="false">
+      <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+      <p class="meter" aria-live="off"><span class="cap" id="meterCap">Three cache servers</span><br><span class="num" id="meterNum">share the keys</span> <span class="cap" id="meterUnit"></span></p>
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>A server leaves</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A server joins</span></label>
+        <label><input type="radio" name="variant" value="2"><span>Uneven slices</span></label>
+      </div>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+      <h2>What it's for</h2>
+      <ul>
+        <li>The caching chapter assumed the fleet was fixed. Real fleets aren't: servers die, get replaced, get added for the holidays. With hash(key) mod N, every change of N remaps almost every key. A cache that forgets everything exactly when it's least convenient.</li>
+        <li>Consistent hashing makes membership changes cheap: keys and servers share one ring, each key belongs to the next server clockwise, and adding or removing a server moves only that server's slice: about 1/N of the keys, not all of them.</li>
+      </ul>
+      <h2>Good to know</h2>
+      <p>The ring shown is the classic ring/successor scheme: one member of the consistent-hashing family, with rendezvous (HRW) and jump hash as siblings that share the goal with different mechanics. Hash the servers onto a logical circle (angle is not geography: a position, not a place), hash each key onto the same circle, and walk clockwise to the first server: here, ownership is the first node at an angle greater than or equal to the key's, wrapping past the end to the first node, and a key landing exactly on a node belongs to it: the toy's declared tie rule. The toy's hash is each key's declared position, so both schemes, ring and the mod-N baseline, map the same twenty keys, and every moved-key count shown is recomputed from that actual mapping, not assumed.</p>
+      <p>When a server leaves, only the keys between it and its predecessor move, to its successor, and when one joins, it takes a slice from its successor. Everyone else's keys stay put, which is what "consistent" buys: minimal reshuffling, not zero.</p>
+      <p>One honest flaw: three random server positions give three uneven slices, and an uneven ring is a hot shard by another name. The fix is virtual nodes. Each server claims many small spots on the ring instead of one, so the law of large numbers evens the slices out; the toy shows the jump from 3 spots to 12. Spots, not machines: virtual nodes are extra positions for the same hardware, and they even out key counts, not popularity. A hot key still lands on one spot, the sharding chapter's celebrity in a new costume.</p>
+      <p>The same idea travels far beyond caches: it's how Dynamo-style databases decide which node owns a row, tying this part's caching, sharding and replication chapters into one picture. It isn't free. You still need replication for durability (a ring alone loses the dead server's slice), lookups cost a hop of routing metadata, and weighted or bounded-load variants exist for fleets that aren't uniform. And the ring changes ownership on paper only: actually moving the bytes, teaching every client the new map and surviving the window where two maps disagree is a separate protocol, routing metadata, data transfer, concurrent traffic, which this toy deliberately omits.</p>
+      <h2>Why the steps go in this order</h2>
+      <ul>
+        <li>The naive scheme comes first: mod-N is what everyone reaches for, and its failure is the entire motivation.</li>
+        <li>The failure is shown before the fix: watching twelve of twenty keys move makes "only a slice moves" mean something.</li>
+        <li>The ring is drawn before any rule, because the rule, walk clockwise, only makes sense on the picture.</li>
+        <li>Removal before addition: losing a server is the scary case; adding is the same movie played kindly.</li>
+        <li>Virtual nodes come last: they're the patch on the scheme's one visible flaw, not part of the core idea.</li>
+      </ul>
+      <h2>Before you rely on it</h2>
+      <p>This is a toy: twenty hand-placed keys, three servers, one ring. The moved-key counts (12 of 20, 7 of 20, 4 of 20, 15 of 20) are recomputed from the toy's declared mapping. About 1/N of the key space per change is an expectation under even-hash assumptions, not exact for twenty keys, and real distributions still skew. The ring says nothing about durability: when a cache server dies its slice is simply cold until refilled, and when a database node dies you need the replication chapter, not just the ring. The cited sources describe production systems with their own measured behavior.</p>
+    </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

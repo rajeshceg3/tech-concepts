@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Little Inference</title>
+    <meta
+      name="description"
+      content="Follow one language-model response from text to tokens, prefill, saved attention work and a new token. A learner-paced spatial teaching diagram."
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js",
+          "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js",
+          "three/addons/geometries/RoundedBoxGeometry.js": "./vendor/three/RoundedBoxGeometry.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a href="./" aria-label="Little Inference home"
+        >Little Inference<span aria-hidden="true">✦</span></a
+      ><button id="parts-toggle" aria-expanded="false">
+        Look at parts one by one
+      </button>
+    </header>
+    <main id="workshop">
+      <section id="model-panel" aria-label="Inference process model">
+        <div id="scene-caption">
+          <span id="part-tag" hidden></span>
+          <div id="scene-readout" aria-label="Illustrative model state"></div>
+        </div>
+        <div id="model-stage">
+          <canvas
+            id="engine"
+            aria-label="An illustrative inference workshop. Drag to turn; zoom to look closer. Not physical hardware."
+          ></canvas
+          ><svg id="leaders" aria-hidden="true">
+            <path id="part-line" />
+            <circle id="part-anchor" r="6" />
+          </svg>
+        </div>
+        <div id="view-tools">
+          <button
+            id="theme-toggle"
+            aria-label="Use dark theme"
+            title="Switch theme"
+          >
+            ◐</button
+          ><button id="zoom-in" aria-label="Zoom in" title="Zoom in">＋</button
+          ><button id="zoom-out" aria-label="Zoom out" title="Zoom out">
+            −</button
+          ><button
+            id="reset-view"
+            aria-label="Reset model view"
+            title="Reset model view"
+          >
+            ⌾</button
+          ><button
+            id="fullscreen"
+            aria-label="Enter full screen"
+            title="Full screen"
+          >
+            <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <section id="guide" aria-label="Guided inference journey">
+        <div id="guide-content" aria-live="polite">
+          <h1 id="step-title" tabindex="-1"></h1>
+          <p id="step-copy"></p>
+          <div id="answers"></div>
+          <p id="feedback"></p>
+          <div id="part-picker" hidden>
+            <label for="part-select">Choose a part</label
+            ><select id="part-select"></select>
+          </div>
+          <details id="read-more">
+            <summary>Why does this work?</summary>
+            <p id="more-copy"></p>
+            <button id="limits-open" class="quiet">What this model leaves out</button>
+          </details>
+        </div>
+        <span id="scroll-hint" hidden>Scroll for more ↓</span>
+        <div id="journey-controls">
+          <div id="progress" aria-label="Journey progress"></div>
+          <div class="actions">
+            <button
+              id="back"
+              class="icon"
+              aria-label="Previous step"
+              title="Previous step"
+            >
+              ←</button
+            ><button id="next">
+              Start learning <span aria-hidden="true">→</span></button
+            ><button
+              id="play"
+              class="icon"
+              aria-label="Play the inference sequence"
+              title="Play the inference sequence"
+            >
+              ▶</button
+            ><button
+              id="reset"
+              class="icon"
+              aria-label="Restart journey"
+              title="Restart journey"
+            >
+              ↺
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="limits">
+      <h2>A diagram, not a running LLM</h2>
+      <p>
+        A decoder-only language model, shown as a spatial teaching diagram. No
+        model is downloaded or trained. Token boundaries, numbers and candidate
+        probabilities are illustrative, not the output of a real tokenizer or
+        language model.
+      </p>
+      <p>
+        Prefill handles the prompt and predicts the first new token. Later
+        decode steps process the newest token using cached keys and values.
+        Weights stay fixed. Cache reuse saves repeated work, not all work, and
+        costs memory.
+      </p>
+      <p>
+        Attention internals, batching, GPUs, quantization and speculative
+        decoding are outside this small model. Timing is for teaching, not a
+        benchmark.
+      </p>
+      <details class="sources">
+        <summary>Teaching sources</summary>
+        <ul>
+          <li>
+            <a
+              href="https://huggingface.co/docs/tokenizers/pipeline"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Tokenization pipeline</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://huggingface.co/docs/transformers/cache_explanation"
+              target="_blank"
+              rel="noopener noreferrer"
+              >How caching works</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://huggingface.co/docs/transformers/generation_strategies"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Generation strategies</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://vllm.ai/blog/2025-09-05-anatomy-of-vllm"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Inside the inference loop</a
+            >
+          </li>
+        </ul>
+      </details>
+      <button id="limits-close">Back to the journey</button>
+    </dialog>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

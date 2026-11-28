@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Sharding · Debug Foundry</title>
+<meta name="description" content="Watch data outgrow one database, replication fail to help writes, and the data split by key across shards, until one celebrity key heats up a single shard. A small interactive simulation.">
+<meta property="og:title" content="Sharding · Debug Foundry">
+<meta property="og:description" content="Split the data, not just the load. Watch each key routed to its shard, a hot key overload one of them, and a keyless question ask them all.">
+<meta property="og:image" content="/og/sharding.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/sharding.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>.stage .meter{min-height:70px;display:flex;flex-direction:column;justify-content:flex-end}
+@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+<style>.sandbox .seg{flex-wrap:wrap;max-width:100%}.sandbox .ctl{min-width:0}.sandbox .numbers{overflow-wrap:anywhere}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Different records. <em>Different homes.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+
+    <img class="poster" src="/og/sharding.png" alt="Sharding simulation: twelve records divided among database trays A, B and C" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="even"><span>Even requests</span></label>
+        <label><input type="radio" name="variant" value="hot"><span>One hot key</span></label>
+        <label><input type="radio" name="variant" value="key"><span>Route a key</span></label>
+        <label><input type="radio" name="variant" value="move"><span>Add a shard</span></label>
+        <label><input type="radio" name="variant" value="gather"><span>Count all records</span></label>
+      </div>
+    </div>
+    <div class="ctl"><label class="lbl" for="timeSlider">Compare at time</label><input class="plain" id="timeSlider" type="range" min="0" max="12" step="0.1" value="2.5"><span id="timeReadout" class="readout">2.5 seconds</span></div>
+    <div class="ctl"><label class="lbl" for="keySlider">Record key</label><input class="plain" id="keySlider" type="range" min="0" max="11" step="1" value="4"><span id="keyReadout" class="readout">key 4</span></div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>Divide the data, not copy it</h2>
+    <p>A record is one stored item. A shard is a database holding part of the records. A shard key is the value used to choose that part. Here twelve records have numeric keys 0 to 11. Dividing a key by 3 gives a remainder of 0, 1 or 2, which chooses A, B or C. Each shard owns four records. This is a declared toy rule, not MongoDB's hashed-range algorithm, and four per shard is not a general guarantee.</p>
+    <p>A full replica follows all the records and writes of its source. Sharding instead divides ownership. Replication and sharding can be combined: each shard can have its own replicas. This model has none. If a shard is unavailable, its records are unavailable here.</p>
+    <h2>Even records are not even traffic</h2>
+    <p>A hot key gets much more traffic than other keys. All requests for key 4 go to B under this rule. A and C cannot share those requests without changing the design. Caching eligible reads or dividing work by a more detailed key can help in some designs; they are not automatic fixes. No linear scaling or latency improvement is promised.</p>
+    <p>The request model has eighteen arrivals, one every 0.12 seconds. Travel takes 0.35 seconds. Each shard processes one request at a time in 0.6 seconds. Even mode cycles through keys 0 to 11; hot mode uses only key 4. Queue blocks show requests waiting, not records stored. Every episode starts fresh. These fixed teaching times are not measurements.</p>
+    <h2>Adding a shard moves records</h2>
+    <p>Changing the remainder rule from division by 3 to division by 4 changes the owner of nine of these twelve keys. The cards move to their new homes. Requests are paused during this illustration; it does not implement a safe online migration. A live system must move or copy data, keep writes correct, switch routing safely, and remove old copies only when safe. Real databases often use movable ranges or other mapping rules instead of this direct remainder rule.</p>
+    <h2>Some questions need everyone</h2>
+    <p>To count all records, ask all three shards and add their counts. This is scatter-gather: send the work out, then combine its answers. Here the replies take 1.1, 1.8 and 1.4 seconds. Combining takes another 0.2 seconds, so the complete count of twelve is available at 2.0 seconds. An early partial sum is not the final count. Other query plans can target a subset of shards; not every query without one exact key requires every shard in every database.</p>
+    <p>Cross-shard joins and transactions need additional coordination. They are not simulated. The scene is an ownership and routing explanation, not a complete database design or a benchmark.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

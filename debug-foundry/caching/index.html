@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Caching · Debug Foundry</title>
+<meta name="description" content="Watch a server answer the same question a thousand times: first every request pays the database, then a cache remembers the answer and the database barely wakes. A small interactive simulation.">
+<meta property="og:title" content="Caching · Debug Foundry">
+<meta property="og:description" content="The answer before the database. Watch a miss fill the cache, hits answer in a blink, and an expiry clean up a stale copy.">
+<meta property="og:image" content="/og/caching.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/caching.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+  <style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Ask once. Answer a thousand times from the <em>cache.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/caching.png" alt="Finished state of the caching simulation: requests answered from a cache beside the server, the database idle" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Database</span><span class="meterL2"><span class="num" id="meterNum">every request</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Mode" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>A popular page</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A mixed feed</span></label>
+        <label><input type="radio" name="variant" value="2"><span>A cold cache</span></label>
+      </div>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>The same question shouldn't cost a database trip every time. A cache keeps hot answers close, so the database only works on what's new.</li>
+      <li>Load balancing, the previous chapter, spreads work across machines. Caching is the complementary move: don't do the same work twice.</li>
+      <li>Caching helps most when a few answers are asked for constantly, a homepage, a profile, a price, and barely helps when everything is asked once.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>The pattern shown is application-managed cache-aside: the server itself checks the cache first, on a miss asks the database and stores a copy, on a hit never touches it. The cache is not an invisible proxy sitting in front of the database. Note that a miss costs the lookup plus the full database trip plus storing the copy, so a request that never repeats is slightly cheaper with no cache at all. The hard part is the copy going stale. Shown here is the usual fix: a TTL, a clock that starts when the copy is stored and expires lazily. Nothing refetches until the next request asks, and a write that lands before expiry still leaves the copy stale. Expiry is not eviction (dropping entries when the cache is full, not shown) and not explicit invalidation (the writer deleting the copy the moment the data changes, also not shown). Real systems also deal with stampedes (a hot key expiring under load), cache penetration, and write-through or write-back policies; none of that is shown. Placement varies too: beside the app server like here, in a shared store such as Redis or Memcached, in the browser, or at the edge. The CDN chapter picks that up.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>The cost comes first: every request paying the database is the problem a cache exists to fix.</li>
+      <li>Repetition is the opportunity. The same question asked constantly is what makes remembering worthwhile.</li>
+      <li>Only then does the cache appear, so its job is obvious: answer without asking.</li>
+      <li>A miss before a hit, because the cache starts empty and the first ask still pays full price.</li>
+      <li>Staleness and expiry come last: remembering is easy, knowing when to forget is the real design.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>This is a toy: one server, one cache, one hot answer, hand-set timings ("~100 ms" database, "~1 ms" cache are illustrative, not measurements). "9 of 10 from the cache" is this toy's hit rate over its declared ten requests, not a benchmark. Real hit rates depend on the workload, the TTL and the cache size, and a bad one can be worse than no cache. The cache trades memory and freshness complexity for less repeated work; it never removes the database. Every miss, cold start and expired copy still needs it, and when the cache is down every request goes back to paying full price. Timings vary by orders of magnitude in practice; the cited sources describe production systems with their own measured numbers.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

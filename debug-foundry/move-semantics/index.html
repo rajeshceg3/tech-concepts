@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Move semantics · Debug Foundry</title>
+<meta name="description" content="Watch a copy double a heap block, then watch the same block change owners without duplicating a byte. std::move doesn't move anything. It lets the move happen. A small interactive simulation.">
+<meta property="og:title" content="Move semantics · Debug Foundry">
+<meta property="og:description" content="Steal the insides, skip the copy. Watch one heap block change owners, identity intact, source left empty, and an old block released first on move assignment.">
+<meta property="og:image" content="/og/move-semantics.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/move-semantics.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+  <style>  /* all widths: compact strip docked to the canvas bottom edge - under 10%
+     of the canvas and clear of the central 60% zone at every canvas height
+     (gate overlay rule); the top-right card dipped into the zone's corner
+     at >=1280 (Nov 20 gate sweep) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:4px 12px;display:flex;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  @media (max-width:400px){
+    /* phone: compact strip docked to the canvas bottom edge - under 10% of
+       the canvas and clear of the central zone (gate overlay rule; same
+       treatment as copy-elision-rvo / load-balancer / long-context) */
+    .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+    /* the beat name stays carried by the step caption under the canvas */
+    .stage .meter>#meterCap{display:none}
+    .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Why copy the whole block when the old owner is <em>done with it?</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/move-semantics.png" alt="Finished state of the move semantics simulation: two owner boxes and one heap block, the ownership arrow shifted from the first owner to the second, the first owner shown empty" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap">Two owners</span><span class="meterL2"><span class="num" id="meterNum">one block each</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Operation" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>A copy</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A move construction</span></label>
+        <label><input type="radio" name="variant" value="2"><span>A move assignment</span></label>
+      </div>
+    </div>
+    <pre class="code" id="code" aria-label="The C++ being simulated"><span id="cl0">auto a = std::make_unique&lt;Block&gt;();</span>  <span class="cm">// a owns one block</span>
+<span id="cl1">Block d = *a;</span>                        <span class="cm">// copy: a second block exists</span>
+<span id="cl2">auto b = std::move(a);</span>                <span class="cm">// move construct: same block, a empty</span>
+<span id="cl3">auto c = std::make_unique&lt;Block&gt;();</span>  <span class="cm">// c owns its own block</span>
+<span id="cl4">c = std::move(b);</span>                     <span class="cm">// move assign: c's old block dies first</span></pre>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>Every hand-off of a heavy resource: a vector returned from a function, a string rebuilt in a loop, a unique_ptr passed into its new owner. Move semantics is how C++ avoids copying what the source is about to abandon.</li>
+      <li>The sequel to smart pointers and RAII: those chapters made ownership automatic; this one makes ownership transferable: same block, new owner, no duplicate.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>The first surprise: <code>std::move</code> doesn't move anything. It's a cast. It marks an object as about-to-die so the compiler is<em>allowed</em> to pick a move overload. The move itself is a constructor or assignment operator, and if no move overload fits, say the source is<code>const,</code> or the type has none, the call quietly falls back to copying.</p>
+    <p>The example type here is <code>std::unique_ptr:</code> moving one transfers the stored pointer and leaves the source <em>empty.</em> That emptiness is unique_ptr's own guarantee, not a law. A moved-from standard object is only promised to be valid-but-unspecified, and your own types make their own contracts.</p>
+    <p>Construction and assignment differ: move <em>construction</em> builds a fresh owner around the resource, while move <em>assignment</em> runs on an owner that may already hold one. Its old resource is released first, then the transfer happens, so nothing leaks and nothing is released twice. The source's destructor still runs afterward, on the empty object; a moved-from object must stay destructible.</p>
+    <p>Two traps the simulation can't show: a <em>named</em> rvalue reference is itself an lvalue, inside<code>void f(Block&amp;&amp; b),</code> plain <code>b</code> won't move, you must cast again; and a raw owning pointer with a defaulted move copies the pointer without nulling the source: two owners, one delete each, a double-free (the rule of zero exists for this).</p>
+    <p>Copy elision is a separate mechanism that can skip the move entirely, which is why<code>return std::move(local)</code> can hurt: it can block NRVO and force a move that elision would have avoided. And in containers, relocation prefers moves only when they're <code>noexcept</code> (that's <code>std::move_if_noexcept</code>'s whole job); a throwing move constructor makes <code>vector</code> fall back to copying to keep its strong exception guarantee.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>The copy comes first: two live owners, two blocks. Correct, safe, and exactly the cost the chapter is about to remove.</li>
+      <li>The cast is named before any transfer: std::move only enables the overload, and seeing it separated from the transfer is what kills the "std::move moves things" myth.</li>
+      <li>Move construction before move assignment: construction is the clean case (a new owner, one block, identity preserved); assignment adds the old destination's cleanup, shown as its own beat so no release is ever ambiguous.</li>
+      <li>The source's destructor runs last on screen: the moved-from object isn't gone, it's empty, and that distinction is the one reviewers actually check.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>This is a toy: two owner boxes, one heap block, and arrows for ownership. The code card is real C++ and unique_ptr's behavior, transfer on move, empty source, old destination released first on assignment, is its documented contract, not something the simulation measured. What the toy flattens: moved-from guarantees are type-specific (empty is unique_ptr's promise, not everyone's); moves aren't automatically cheap or O(1); const sources and missing overloads fall back to copying; and containers move only when the type plays along with noexcept. Perfect forwarding and reference collapsing are deliberately left out. They're their own chapter.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

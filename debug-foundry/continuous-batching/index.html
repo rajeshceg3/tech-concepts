@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Continuous batching · Debug Foundry</title>
+<meta name="description" content="See how waiting requests fill freed slots between model runs. An exact toy scheduler, not a GPU benchmark.">
+<meta property="og:title" content="Continuous batching · Debug Foundry">
+<meta property="og:description" content="Why static batches leave empty slots, and how iteration-level scheduling reuses them.">
+<meta property="og:image" content="/og/continuous-batching.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/continuous-batching.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+<style>@media (max-width:400px){
+  /* phone: compact strip docked to the canvas bottom edge - under 10% of
+     the canvas and clear of the central zone (gate overlay rule) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* the beat name stays carried by the step caption under the canvas */
+  .stage .meter>#meterCap{display:none}
+  .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Finish a request. <em>Refill its slot.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/continuous-batching.png" alt="Finished state of the continuous batching simulation" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="cap" id="meterCap"></span><span class="meterL2"><span class="num" id="meterNum"></span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending with</span>
+      <div class="seg" role="radiogroup" aria-label="Scheduler" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="static"><span>Static batching</span></label>
+        <label><input type="radio" name="variant" value="continuous"><span>Continuous</span></label>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="lbl">Waiting work</span>
+      <input class="plain" type="range" id="trafficSlider" min="0" max="2" value="1" step="1" aria-label="Waiting requests: zero, two, or four">
+      <span class="readout" id="trafficReadout">two waiting requests</span>
+    </div>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>The scheduling decision</h2>
+    <p>A request asks the model to generate text. During decoding, each model run produces the next token for each active request. A static batch keeps its original membership until the group ends. A continuous batch can change membership between iterations: finished requests leave and waiting work can join.</p>
+    <h2>Follow the exact plan</h2>
+    <p>Four requests start together and need 6, 10, 14 and 20 generated tokens. Their output history fills four rows across twenty iterations. The waiting-work control adds zero, two or four requests with lengths 8, 10, 6 and 6 in that order. All requests are ready at the start. Both strategies use exactly the same selected requests and horizon.</p>
+    <p>The static batch produces 50 tokens in 80 possible output cells. With two waiting requests, continuous batching produces 68; with four, it produces 80. With no waiting requests, both produce 50. A waiting request enters the lowest-numbered available slot, after a finished request leaves. At iteration 14 two slots become free: the last two waiting requests enter separately. Counts, queue and colored cells all come from this schedule, not independent display constants.</p>
+    <h2>What the picture does not prove</h2>
+    <p>The grid measures occupied output cells, not GPU utilization. It is not a literal GPU-core layout. An empty row does not mean the entire processor is idle. Every iteration has the same cost only in this toy model; actual cost changes with batch size, context and hardware. Prompt processing, memory capacity, scheduling overhead and arrivals during service are omitted. A real scheduler must also decide when and how to process new prompts before decoding them.</p>
+    <p>Batching can share model work across requests, but it is not a promise of exactly one weight read per token. Continuous batching does not guarantee an empty queue, full utilization or a fixed speedup. It needs waiting work and enough resources to admit it.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+

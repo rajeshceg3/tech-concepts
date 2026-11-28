@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){}</script>
+<title>Copy elision &amp; RVO · Debug Foundry</title>
+<meta name="description" content="Return a value from a function and C++17 builds the result right where it is needed. No copy, no move. Watch the guaranteed case, the allowed-but-not-guaranteed case, and the std::move trap. A small interactive simulation.">
+<meta property="og:title" content="Copy elision &amp; RVO · Debug Foundry">
+<meta property="og:description" content="Return a value and the result can be built directly where it lands. One object, zero copies, zero moves. Watch it happen, one idea at a time.">
+<meta property="og:image" content="/og/copy-elision-rvo.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%232f5fb3'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/og/copy-elision-rvo.png">
+<script type="importmap">{ "imports": { "three": "../assets/vendor/three.module.min.js" } }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/df-chapter.css">
+  <style>  /* all widths: compact strip docked to the canvas bottom edge - under 10%
+     of the canvas and clear of the central 60% zone at every canvas height
+     (gate overlay rule); the top-right card dipped into the zone's corner
+     at >=1280 (Nov 20 gate sweep) */
+  .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:4px 12px;display:flex;flex-direction:row;gap:.6em;justify-content:center;text-align:center}
+  /* The frame's status line lives in the meter card on every width; the 3D
+     plate tag carries it at >=400. Hidden when empty (step 0, elided endings). */
+  .stage .meter .mstat{display:none;font-family:ui-monospace,monospace;font-weight:650}
+  @media (max-width:400px){
+    /* phone: compact strip docked to the canvas bottom edge - under 10% of
+       the canvas and clear of the central zone, so the gate's overlay check
+       passes; the status segment becomes the frame's live status line and
+       pulses on change (the debugger status bar to the diorama's watch) */
+    .stage .meter{min-height:0;left:8px;right:8px;bottom:6px;top:auto;max-width:none;padding:2px 10px;font-size:10px;line-height:1.25;flex-direction:column;gap:0;text-align:center}
+    .stage .meter .meterL2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .stage .meter>#meterCap{display:none}
+    .stage .meter .mstat{display:block}
+    .stage .meter .mstat:empty{display:none}
+    .stage .meter .mstat.tick{animation:mstatTick 480ms ease-out}
+    @keyframes mstatTick{0%{background:#2f5fb333;border-radius:6px;transform:scale(1.05)}100%{background:transparent;transform:scale(1)}}
+  }
+  @media (prefers-reduced-motion:reduce){.stage .meter .mstat.tick{animation:none}}</style>
+</head>
+<body>
+<header class="site-head">
+  <a class="mark" href="/">Debug Foundry</a>
+  <nav class="site-nav" aria-label="Main">
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark theme">
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <h1>Sometimes the copy <em>never happens.</em></h1>
+  </section>
+
+  <section class="stage-focus" id="stageFocus" aria-label="Interactive simulation">
+    <div class="stage">
+    <p class="hint">Drag to turn<span class="desk"> · pinch or ctrl-scroll to zoom</span><span class="mob"> · pinch to zoom</span></p>
+    <img class="poster" src="/og/copy-elision-rvo.png" alt="Finished state of the copy elision simulation: a caller frame holding a filled result slot, the function's frame beside it, one object built" data-hidden="false">
+    <canvas class="scene" aria-label="Simulation view. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p class="meter" aria-live="off"><span class="mstat" id="meterStat"></span><span class="cap" id="meterCap">In this toy</span><span class="meterL2"><span class="num" id="meterNum">1 object built</span> <span class="cap" id="meterUnit"></span></span></p>
+
+    </div>
+  </section>
+
+  <section class="sandbox" aria-label="Compare">
+    <div class="ctl">
+      <span class="lbl">Replay the ending as</span>
+      <div class="seg" role="radiogroup" aria-label="Ending" id="variantSeg">
+        <label><input type="radio" name="variant" value="story" checked><span>The full story</span></label>
+        <label><input type="radio" name="variant" value="0"><span>A prvalue return</span></label>
+        <label><input type="radio" name="variant" value="1"><span>A named return, NRVO applied</span></label>
+        <label><input type="radio" name="variant" value="2"><span>return std::move(r)</span></label>
+      </div>
+    </div>
+    <pre class="code" id="code" aria-label="The C++ being simulated"><span id="cl0">Block make() { return Block{41}; }</span>      <span class="cm">// prvalue: built in b's spot, guaranteed since C++17</span>
+<span id="cl1">Block make() { Block r{41}; return r; }</span>   <span class="cm">// named return: NRVO allowed, not guaranteed</span>
+<span id="cl2">return std::move(r);</span>                       <span class="cm">// std::move is a cast, and NRVO is off the table</span>
+<span id="cl3">Block b = make();</span>                          <span class="cm">// b's spot is the destination the result lands in</span>
+<span id="cl4">Block(Block&amp;&amp;);</span>                           <span class="cm">// the move: tried first when NRVO does not happen</span>
+<span id="cl5">Block(const Block&amp;);</span>                      <span class="cm">// the copy: only when no move is viable</span></pre>
+    <div class="numbers" id="numbers" aria-live="polite"></div>
+  </section>
+
+  <details class="chapter-read">
+    <summary>Read the chapter <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></summary>
+    <article class="detail">
+    <h2>What it's for</h2>
+    <ul>
+      <li>Returning a value from a function used to carry a warning: "return by value copies." Since C++17 that warning is mostly folklore. When you return an on-the-spot value, the language itself guarantees the result is built exactly where the caller wants it, one object, no copy, no move, and when you return a named local, the compiler is allowed to do the same. This chapter shows both, plus the one "helpful" habit that quietly turns the guarantee off.</li>
+      <li>The companion to move semantics: that chapter showed ownership changing hands without copying; this one shows the copy (and the move) removed entirely. Elision comes first, the move is the fallback, the copy is the last resort.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <p>Three words carry the whole chapter. An <em>object</em> is a value a constructor builds. A <em>prvalue</em> is a value spelled out on the spot, like <code>Block{41}:</code> no name, just the value. And <em>elision</em> means the compiler builds one object where another was expected, so a copy or move you wrote never runs. Since C++17, returning a prvalue of the same class type (ignoring const) is not an optimization the compiler may skip: the spelled-out value <em>is</em> the result object, built directly in the caller's destination. Returning a named local is different. NRVO, the named return value optimization, is<em>permitted, not guaranteed:</em> the compiler may build the local directly in the destination, and it may not. Function parameters are never eligible, and several return paths do not rule NRVO out. They can just make it harder for a compiler to apply. If NRVO doesn't happen, the return tries the move constructor first; a copy runs only when a copy is viable and no move is. Two traps hide here. <code>return std::move(r)</code> feels like help, but <code>std::move</code> is only a cast, it moves nothing itself, and because the return no longer plainly names <code>r,</code> NRVO is off the table, so the move happens for real; g++ literally warns about this (-Wpessimizing-move). And elision is about object identity, not just speed: the omitted copy or move constructor, and its observable side effects, simply never runs, while the result's destructor must still exist and be callable. Do not add <code>std::move</code> to a returned parameter either: an ordinary by-value parameter already moves implicitly on return. This chapter teaches the C++17-and-later rules; C++23 widened a few implicit-move corners, noted in the references.</p>
+    <h2>Why the steps go in this order</h2>
+    <ul>
+      <li>First the ground: what an object and a constructor are, and that a returned value lands in a destination the caller reserves. Every later step reuses those three ideas.</li>
+      <li>The guaranteed case comes before the allowed case: the prvalue rule is a promise the language makes, so it is the firmest ground; NRVO is a possibility the compiler chooses, so it comes second, wearing its qualifier.</li>
+      <li>The fallback explains the trap: once you have seen that a missing NRVO already falls back to a move, <code>return std::move(r)</code> stops looking like an optimization and reads as what it is. Giving up the elision for a move you already had.</li>
+      <li>The ledger comes after the mechanisms: counts mean something once you have watched each route build its objects.</li>
+    </ul>
+    <h2>Before you rely on it</h2>
+    <p>This is a toy: plates for frames, a dashed outline for the destination, boxes for objects, hand-set timings. The two regions are conceptual ownership areas, not a promise about stacks, registers, addresses or any hidden result pointer. The language makes no layout promises, and this chapter makes no speed claims. The counters are declared from the toy's mapping, not measured from a profiler: nonconst movable <code>Block,</code> C++17, counting the <code>make()</code> call through the end of <code>b</code>'s lifetime, with NRVO assumed applied where stated. The mapping was checked against a real compiler, g++ 11.4, <code>-std=c++17 -O0:</code> the prvalue route built 1 object with 0 copies and 0 moves, and so did the named route; with <code>-fno-elide-constructors</code> the named route built 2 objects with 1 move while the prvalue route stayed at 1. The switch can silence the optional optimization, but it cannot undo the C++17 guarantee. Your compiler and flags may differ on the optional routes; the guaranteed one does not. Deliberately left out: returning members and parameters, deleted move constructors (a deleted best-match move makes the program ill-formed, not silently copied), const locals (they block the move), and RVO with side-effecting constructors: each named in the references, on demand.</p>
+  </article>
+  </details>
+</main>
+
+<script type="module" src="concept.js"></script>
+</body>
+</html>
+
