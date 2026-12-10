@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>How a fountain pen works</title>
+<meta name="description" content="Ink, air and a slit you can barely see: how a fountain pen gets ink from the barrel to the page.">
+<meta name="theme-color" content="#f3ead2">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="plate" id="plate">
+  <header class="head">
+    <h1 class="title">How a fountain pen works</h1>
+    <button class="rail" id="rail" type="button" aria-label="The whole pen"></button>
+  </header>
+
+  <div class="body">
+  <div class="stage" id="stage"></div>
+
+  <section class="caption" id="caption" aria-live="polite">
+    <p class="fig" id="fig">Fig. 1</p>
+    <h2 class="q" id="q"></h2>
+    <p class="say" id="say"></p>
+    <p class="idea" id="idea"></p>
+    <p class="close" id="close" hidden>That is the whole pen.</p>
+  </section>
+  </div>
+
+  <footer class="foot">
+    <a class="about" href="#about" id="aboutLink">About this plate</a>
+    <div class="controls">
+      <button class="back" id="back" type="button" hidden>Back</button>
+      <button class="back" id="again" type="button" hidden>Start again</button>
+      <button class="next" id="next" type="button" hidden>Next figure</button>
+    </div>
+  </footer>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="sheet-x" id="sheetClose" type="button" aria-label="Close">Close</button>
+    <h2 id="sheetTitle">About this plate</h2>
+    <p>Nine figures, drawn from the pen's own working parts: the nib and its slit, the breather hole, the feed with its ink channel and air channel, and the comb of fins that buffers the flow. The pen is drawn in ink; gold is kept for the one thing you can press.</p>
+    <p>What it teaches, in order: ink is held in the barrel and has no pump; it travels down the feed's channel and along the nib's slit; the slit's narrowness, not a valve, holds it back; paper's capillary pull draws it out; and air must return through the breather hole for any of it to leave.</p>
+    <h3>Sources</h3>
+    <ul>
+      <li><a href="https://www.explainthatstuff.com/how-fountain-pens-work.html" target="_blank" rel="noopener">Chris Woodford, <em>How do fountain pens work?</em>, Explain that Stuff</a></li>
+      <li><a href="https://www.ipm.org/show/amomentofscience/2019-09-19/fountain-pens" target="_blank" rel="noopener"><em>How Fountain Pens Work</em>, A Moment of Science, Indiana Public Media</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Fountain_pen" target="_blank" rel="noopener"><em>Fountain pen</em>, Wikipedia</a> (nib, feed and breather-hole terminology)</li>
+    </ul>
+    <p class="fine">Drawn and built for learning. One thing to do per figure.</p>
+  </div>
+</div>
+
+<div class="sheet" id="anchor" hidden>
+  <div class="sheet-in wide" role="dialog" aria-modal="true" aria-labelledby="anchorTitle">
+    <button class="sheet-x" id="anchorClose" type="button" aria-label="Close">Close</button>
+    <h2 id="anchorTitle">The whole pen</h2>
+    <div class="anchor-art" id="anchorArt"></div>
+    <p class="fine">Ink goes down the barrel, through the feed's channel, along the slit to the point. Air comes back up through the same pen.</p>
+  </div>
+</div>
+
+<script src="fig1.js"></script>
+<script src="fig2.js"></script>
+<script src="fig3.js"></script>
+<script src="fig4.js"></script>
+<script src="fig5.js"></script>
+<script src="fig6.js"></script>
+<script src="fig7.js"></script>
+<script src="fig8.js"></script>
+<script src="fig9.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

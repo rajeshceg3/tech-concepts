@@ -9,6 +9,7 @@ Interactive tech and CS concept apps. One folder per app; every folder is byte-i
 | borrow-room | https://borrow-room.pages.dev | Cloudflare Pages |
 | cmake-clinic | https://cmake-clinic.pages.dev | Cloudflare Pages |
 | debug-foundry | https://debugfoundry.pages.dev | Cloudflare Pages |
+| fountain-pen | https://fountain-pen.netlify.app | Netlify |
 | inference-fieldbook | https://inference-fieldbook.pages.dev | Cloudflare Pages |
 | kv-cache | https://kv-cache.netlify.app | Netlify |
 | kv-cache-preemption | https://kv-cache-preemption.netlify.app | Netlify |

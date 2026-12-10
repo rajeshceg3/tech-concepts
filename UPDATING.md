@@ -12,6 +12,7 @@ Fleet rule: **edit in the category repo first; repo `main` always equals live.**
 |---|---|---|---|
 | borrow-room | Cloudflare Pages | borrow-room | direct upload (`wrangler pages deploy <folder>`) |
 | debug-foundry | Cloudflare Pages | debugfoundry | direct upload |
+| fountain-pen | Netlify | fountain-pen (85b22291-5533-4082-8cd7-f530fe872144) | direct upload of the folder to the existing site (`netlify deploy --prod --dir=<folder>`) |
 | inference-fieldbook | Cloudflare Pages | inference-fieldbook | direct upload |
 | rust-traits-atlas | Cloudflare Pages | rust-traits-atlas | direct upload |
 | cmake-clinic | Cloudflare Pages | cmake-clinic | git-bound to legacy repo cmake-clinic: sync folder into it and push |
