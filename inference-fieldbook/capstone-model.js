@@ -1,0 +1,6 @@
+export const workloadCases={archive:{label:'Archive answers',context:16384,concurrency:8,weights:14,goal:'Long independent contexts; fit memory before comparing speed.',prefix:0},burst:{label:'Bursty help desk',context:4096,concurrency:4,weights:14,goal:'Long prompts arrive while other requests are decoding; measure output stalls and TTFT.',prefix:0},shared:{label:'Repeated instructions',context:8192,concurrency:4,weights:14,goal:'The first 4096 IDs repeat exactly with compatible settings; measure actual prefix hits and first-token wait.',prefix:4096}};
+export function servingBudget(id='archive',concurrency,weights){
+ const w=workloadCases[id];if(!w)throw new RangeError('Unknown workload');concurrency??=w.concurrency;weights??=w.weights;if(!Number.isInteger(concurrency)||concurrency<1||concurrency>8||![8,14].includes(weights))throw new RangeError('Invalid teaching configuration');
+ const device=24,reserve=2,workspace=2,bytesPerToken=262144,kvPerRequest=w.context*bytesPerToken/2**30,kv=kvPerRequest*concurrency,total=weights+workspace+kv,budget=device-reserve;
+ return {id,...w,concurrency,weights,device,reserve,workspace,bytesPerToken,kvPerRequest,kv,total,budget,headroom:budget-total,fits:total<=budget};
+}
