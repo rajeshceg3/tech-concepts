@@ -234,4 +234,4 @@ export function buildBoard() {
 export function pinLocal(name) {
   const p = PINS[name]; if (!p) throw new Error('unknown pin ' + name);
   return new THREE.Vector3(p[0], BOARD.T * 2 + 3.6, p[1]);
-                                }
+}

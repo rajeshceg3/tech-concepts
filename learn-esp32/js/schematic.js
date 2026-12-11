@@ -443,4 +443,4 @@ export function createSchematicPanel(root, { onClose, strings } = {}) {
   };
   root.style.display = 'none';
   return api;
-           }
+}
