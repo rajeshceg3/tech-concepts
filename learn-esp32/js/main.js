@@ -761,7 +761,7 @@ function renderPanel() {
   const code = () => { let i=0; return state.lesson === 1 ? L.code.replace(/delay\(500\)/g, () => `delay(${state.timing[i++]})`) : L.code; };
   let h = '';
   if (state.tab === 'overview') {
-    h = `<div class="lesson-head"><div class="lesson-title">${L.heading.toUpperCase()}</div><button class="icon-btn fs-btn" id="btnFs" title="${T('fullscreen_lesson')}" aria-label="${T('fullscreen_lesson')}">${ICON.expand}</button></div>
+    h = `<div class="lesson-head"><div class="lesson-title">${L.heading}</div><button class="icon-btn fs-btn" id="btnFs" title="${T('fullscreen_lesson')}" aria-label="${T('fullscreen_lesson')}">${ICON.expand}</button></div>
       <p class="lesson-lede">${L.lede}</p>
       <ul class="feature-list">${L.features.map(([ic, tx]) => `<li><span class="fi">${ICON[ic]}</span><span>${tx}</span></li>`).join('')}</ul>`;
   } else if (state.tab === 'pinout') {
@@ -933,7 +933,7 @@ function renderRail() {
   rail.innerHTML = LESSONS.map((L, i) => `
     <button class="lesson-card ${i === state.lesson ? 'on' : ''}" data-i="${i}">
       <img class="thumb" data-thumb="${i}" alt="" />
-      <span class="lt">${L.num}. ${trLesson(L).title.toUpperCase()}</span>
+      <span class="lt">${L.num}. ${trLesson(L).title}</span>
       ${state.done.has(i) ? '<span class="done-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12l5 5L20 7"/></svg></span>' : ''}
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
     </button>`).join('');
