@@ -1250,7 +1250,7 @@ setInterval(tickClock, 1000);
 const idle = { t: 0 };
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   idle.t += dt;
   if (state.settings.turntable && idle.t > 5) rig.tAz += dt * .25;
   applyCam(dt);
