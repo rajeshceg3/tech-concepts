@@ -21,6 +21,15 @@ Interactive tech and CS concept apps. One folder per app; every folder is byte-i
 | rust-traits-atlas | https://rust-traits-atlas.pages.dev | Cloudflare Pages |
 | siphon-lab | https://siphon-lab.vercel.app | Vercel |
 | token-traffic | https://token-traffic.vercel.app | Vercel |
+| continuous-batching-lab | https://continuous-batching-lab.netlify.app | Netlify |
+| flashattention-tiling-lab | https://flashattention-tiling-lab.netlify.app | Netlify |
+| number-precision-lab | https://number-precision-lab.netlify.app | Netlify |
+| one-pass-then-many | https://one-pass-then-many.netlify.app | Netlify |
+| paged-shelf-lab | https://paged-shelf-lab.netlify.app | Netlify |
+| speculative-decoding-lab | https://speculative-decoding-lab.netlify.app | Netlify |
+| the-kv-shelf | https://the-kv-shelf.netlify.app | Netlify |
+
+Note: the seven lab apps above were added 2026-12-11. They had no source folder here before: they existed only as deployed files on Netlify, so this repo is now their source of record.
 
 Note: "Little Continuous Batching" is not here: its live URL (shelf-mechanisms.vercel.app/continuous-batching/) currently returns 404 along with the whole shelf project family, so there is nothing live to mirror.
 

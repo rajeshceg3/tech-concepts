@@ -25,5 +25,12 @@ Fleet rule: **edit in the category repo first; repo `main` always equals live.**
 | kv-cache | Netlify | kv-cache | not linked to git (API-verified 2026-11-28): dashboard/API upload of folder |
 | kv-cache-preemption | Netlify | kv-cache-preemption | not linked to git (API-verified 2026-11-28): dashboard/API upload of folder |
 | prefill-and-decode | Netlify | prefill-and-decode | not linked to git (API-verified 2026-11-28): dashboard/API upload of folder |
+| continuous-batching-lab | Netlify | continuous-batching-lab (a9323820-a6a8-4573-b03b-8a47bc68dccf) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| flashattention-tiling-lab | Netlify | flashattention-tiling-lab (7af9a85e-eefc-49ce-9d6e-15bf234832e3) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| number-precision-lab | Netlify | number-precision-lab (157b938c-4ecd-4343-b7b6-002d878efd39) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| one-pass-then-many | Netlify | one-pass-then-many (cbb7451c-3043-466b-8ea0-5680279f81d8) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| paged-shelf-lab | Netlify | paged-shelf-lab (6af0d6f6-d145-4d01-a14f-9df1be501fc7) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| speculative-decoding-lab | Netlify | speculative-decoding-lab (af23d24d-b852-4faa-a7ae-43775c9b22cd) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
+| the-kv-shelf | Netlify | the-kv-shelf (215e2eef-cb50-4e2c-b31f-494e1a07df06) | not linked to git (API-verified 2026-12-11): direct upload of the folder (`netlify deploy --prod --dir=<folder>`) |
 
 Folders mirror the deployed web file set only.
