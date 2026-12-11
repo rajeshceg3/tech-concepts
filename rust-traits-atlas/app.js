@@ -607,3 +607,27 @@ soundOrb.addEventListener("click",()=>{
   if(p>=1&&p<=N){rail.hidden=false;soundOrb.hidden=false;cur=p-1;render(cur)}
   else showCover(false);
 })();
+
+/* ---------- theme: light by default, dark as saved toggle ---------- */
+(function () {
+  var KEY = 'ta-theme';
+  var btn = document.getElementById('btnTheme');
+  function applyTheme(mode, persist) {
+    var day = mode !== 'dark';
+    document.documentElement.dataset.theme = day ? '' : 'dark';
+    if (btn) {
+      btn.innerHTML = day ? '&#9790;' : '&#9788;';
+      btn.setAttribute('aria-label', day ? 'Use dark theme' : 'Use light theme');
+      btn.setAttribute('aria-pressed', String(!day));
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', day ? '#eae0c8' : '#2e2015');
+    if (persist) try { localStorage.setItem(KEY, mode); } catch (e) {}
+  }
+  if (btn) btn.addEventListener('click', function () {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  });
+  var saved = 'light';
+  try { saved = localStorage.getItem(KEY) || 'light'; } catch (e) {}
+  applyTheme(saved, false);
+})();
