@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=0b412b40-3c5c-4486-b61b-dab7236a6fc4
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deep Dive: Clawdbot Memory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+      body {
+        background-color: #121212;
+        color: #e0e0e0;
+        font-family: 'Inter', sans-serif;
+        overflow-x: hidden;
+      }
+      .font-mono {
+        font-family: 'Source Code Pro', monospace;
+      }
+      /* Hide scrollbar for cleaner look */
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #121212;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #333;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #00f3ff;
+      }
+      .snap-container {
+        scroll-snap-type: y mandatory;
+        height: 100vh;
+        overflow-y: scroll;
+        perspective: 1000px;
+      }
+      .snap-section {
+        scroll-snap-align: start;
+        height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      /* Shared light sweep (template effect) */
+      @keyframes sweep {
+        0% { transform: translateX(-180%) skewX(-18deg); opacity: 0; }
+        8% { opacity: 1; }
+        42% { transform: translateX(330%) skewX(-18deg); opacity: 1; }
+        50%, 100% { transform: translateX(330%) skewX(-18deg); opacity: 0; }
+      }
+      .sweep-overlay {
+        position: absolute;
+        top: -15%;
+        bottom: -15%;
+        left: 0;
+        width: 32%;
+        background: linear-gradient(100deg, transparent 0%, rgba(0,243,255,0.10) 25%, rgba(255,255,255,0.16) 50%, rgba(0,243,255,0.10) 75%, transparent 100%);
+        mix-blend-mode: screen;
+        pointer-events: none;
+        animation: sweep 7.5s ease-in-out 2s infinite;
+      }
+    </style>
+  
+  <script type="module" crossorigin src="./assets/index-BVoJUbqp.js"></script>
+</head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
